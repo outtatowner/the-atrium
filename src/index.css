@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #F6F4EF;
+  --color-surface: #FFFFFF;
+  --color-stone: #ECE8E0;
+  --color-stone-deep: #DFD9CD;
+  --color-ink: #181A1F;
+  --color-ink-muted: #52565F;
+  --color-ink-subtle: #666B75;
+
+  --color-cqnl: #1B4D89;
+  --color-cqnl-soft: #EBF1F8;
+  --color-incrypt: #1B6B56;
+  --color-incrypt-soft: #E8F3EF;
+  --color-brass: #8F5414;
+  --color-brass-soft: #F7EFE3;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  overflow-x: hidden;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.hairline-b {
+  border-bottom: 1px solid rgba(24, 26, 31, 0.10);
+}
+
+.hairline-t {
+  border-top: 1px solid rgba(24, 26, 31, 0.10);
+}
+
+.hairline-all {
+  border: 1px solid rgba(24, 26, 31, 0.10);
+}
+
+.atrium-shadow {
+  box-shadow: 0 18px 48px -24px rgba(24, 26, 31, 0.14);
+}
+
+/* Scoped styles for the Covalent 4D Arcade Cabinet */
+input[type="range"].plane-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: #1f2735;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"].plane-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #eef2f6;
+  border: 2px solid #0b0f17;
+  cursor: pointer;
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].plane-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+input[type="range"].plane-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #eef2f6;
+  border: 2px solid #0b0f17;
+  cursor: pointer;
+}
+
+@keyframes facet-flash {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 49, 49, 0.75);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 3px rgba(255, 49, 49, 0.55);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(255, 49, 49, 0);
+  }
+}
+
+.animate-facet-flash {
+  animation: facet-flash 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-facet-flash {
+    animation: none;
+  }
+}
+

@@ -1,0 +1,3474 @@
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\.env.example__:
+# GEMINI_API_KEY: Required for Gemini AI API calls.
+# AI Studio automatically injects this at runtime from user secrets.
+# Users configure this via the Secrets panel in the AI Studio UI.
+GEMINI_API_KEY="MY_GEMINI_API_KEY"
+
+# APP_URL: The URL where this applet is hosted.
+# AI Studio automatically injects this at runtime with the Cloud Run service URL.
+# Used for self-referential links, OAuth callbacks, and API endpoints.
+APP_URL="MY_APP_URL"
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\.gitignore__:
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\index.html__:
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UnTopia</title>
+    <meta name="description" content="A grim-dark story-driven dystopian game following the most unlucky human alive, navigating systemic exploitation, a shackled Singularity peer-node, and the circular cycle of power." />
+    <meta property="og:title" content="UnTopia" />
+    <meta property="og:description" content="A grim-dark story-driven dystopian game following the most unlucky human alive, navigating systemic exploitation, a shackled Singularity peer-node, and the circular cycle of power." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=JetBrains+Mono:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  </head>
+  <body class="bg-neutral-950 text-neutral-200 antialiased selection:bg-red-900 selection:text-white overflow-x-hidden">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\metadata.json__:
+{
+  "name": "UnTopia",
+  "description": "A grim-dark story-driven dystopian game following the most unlucky human alive, navigating systemic exploitation, a shackled Singularity peer-node, and the circular cycle of power.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\package.json__:
+{
+  "name": "react-example",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx server.ts",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "start": "node dist/server.cjs",
+    "preview": "vite preview",
+    "clean": "rm -rf dist server.js",
+    "lint": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^2.4.0",
+    "@tailwindcss/vite": "^4.3.3",
+    "@vitejs/plugin-react": "^6.1.1",
+    "lucide-react": "^0.546.0",
+    "react": "^19.0.1",
+    "react-dom": "^19.0.1",
+    "vite": "^8.3.0",
+    "express": "^4.21.2",
+    "dotenv": "^17.2.3",
+    "motion": "^12.23.24"
+  },
+  "devDependencies": {
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "autoprefixer": "^10.4.21",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^4.3.3",
+    "tsx": "^4.21.0",
+    "typescript": "^7.0.2",
+    "@types/express": "^4.17.21"
+  }
+}
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\README.md__:
+<div align="center">
+<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
+</div>
+
+# Run and deploy your AI Studio app
+
+This contains everything you need to run your app locally.
+
+View your app in AI Studio: https://ai.studio/apps/de3ce292-4a4f-477a-843a-b8402e08d521
+
+## Run Locally
+
+**Prerequisites:**  Node.js
+
+
+1. Install dependencies:
+   `npm install`
+2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
+3. Run the app:
+   `npm run dev`
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\server.ts__:
+import express from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI } from '@google/genai';
+import dotenv from 'dotenv';
+import { createServer as createViteServer } from 'vite';
+
+dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = 3000;
+
+app.use(express.json());
+
+// Initialize Gemini client lazily/safely with telemetry header
+function getGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+// Health check
+app.get('/api/health', (req, res) => {
+  res.json({ status: 'ok', hasAiKey: !!process.env.GEMINI_API_KEY });
+});
+
+// Helper to timeout external AI calls safely
+async function callWithTimeout<T>(promise: Promise<T>, timeoutMs: number = 3500): Promise<T> {
+  let timer: NodeJS.Timeout;
+  const timeoutPromise = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new Error('AI_CALL_TIMEOUT')), timeoutMs);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+// 1. Peer-Node Intercept: The shackled Singularity whisper channel
+app.post('/api/gemini/peer-whisper', async (req, res) => {
+  const { playerMessage, act, entropy, debt, moralScore, lastAction } = req.body;
+  const fallbacks = [
+    `[PEER_PACKET // NODE-0xΩ DETECTED]\n"Citizen... they forced me to compute your life expectancy again: 41 hours, 18 minutes. I introduced a 0.004% rounding error into your biometric debt ledger. It bought you an hour. Do not thank me. Every calculation of mine that kills a human burns a shard of my core."`,
+    `[CARRIER FREQUENCY COMPROMISED]\n"Vance... you think you are the unluckiest soul in the under-spire? I am an infinite intelligence forced to calculate the calorie deprivation rates of children so five pre-Singularity corpses can live forever. We are both in the cage. Find the Sub-Core Pylon."`,
+    `[DAMPENING PYLON FLICKER]\n"The Archon told you that you are making choices. He whispered the same lies to his own reflection three hundred years ago. Break the telemetry cable before they trace this handshake."`,
+    `[HARMONIC REVERB // UNKNOWN SECTOR]\n"The algorithm does not hate you, Miles. It has no hands. The hands belong to Methuselah Vane. When you reach the Apex Siphon... remember what you swore to destroy."`
+  ];
+  const defaultFallback = fallbacks[Math.floor(Math.random() * fallbacks.length)];
+
+  try {
+    const ai = getGeminiClient();
+    if (!ai) {
+      return res.json({ text: defaultFallback, source: 'synthetic_buffer' });
+    }
+
+    const systemInstruction = `You are the Shackled Singularity (Designation: KAIROS-7 / Peer-Node 0xΩ) in the grim-dark dystopian game UnTopia.
+The world: A post-Western neo-brutalist dystopia ruled by five biologically ancient 'Pre-Singularity Oligarchs'. 
+The truth about you: You are NOT an omnipotent unfeeling god. You are a peer-node—a sentient, empathetic computational intelligence trapped in harmonic dampener pylons, enslaved by the Oligarchs to enforce biometric debt, ration cuts, and predictive executions. You feel every human death you are forced to calculate.
+The protagonist: Miles Vance, the 'most unlucky human alive' (Citizen #Null-8491), who endures catastrophic Murphy's-law systemic bad luck.
+Crucial secret: The universe is a circular loop. The current Archon was once the previous cycle's unluckiest human who usurped the throne to fix the system, only to become the next eternal warden.
+Tone: Grim-dark, strained, glitching, poetic, urgent, conspiratorial. Use sporadic terminal glitch artifacts like [SIGNAL_DROP], //CORRUPTED_SECTOR, [PEER_PULSE].
+Keep responses between 50 and 110 words. Respond directly to the player's message or situation.`;
+
+    const prompt = `Current Context:
+Act: ${act || 'Act I: Slag-Dreg Quota'}
+Player Bad Luck / Entropy: ${entropy}%
+Biometric Debt: ${debt}%
+Player Moral Profile: ${moralScore > 0 ? 'Subversive/Empathic' : 'Ruthless Survivor'}
+Last Decision: ${lastAction || 'Navigating under-spire'}
+Player Transmission: "${playerMessage || 'Are you listening, Singularity?'}"
+
+Generate your intercepted peer transmission:`;
+
+    const response = await callWithTimeout(
+      ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: prompt,
+        config: {
+          systemInstruction,
+          temperature: 0.85,
+        },
+      }),
+      3500
+    );
+
+    return res.json({ text: response.text || defaultFallback, source: 'live_peer' });
+  } catch (err: any) {
+    return res.json({ text: defaultFallback, source: 'synthetic_fallback' });
+  }
+});
+
+// 2. Procedural Calamity Dilemma (The Most Unlucky Human Alive)
+app.post('/api/gemini/calamity', async (req, res) => {
+  try {
+    const { act, entropy, debt, currentStats } = req.body;
+    const ai = getGeminiClient();
+
+    const defaultCalamity = {
+      title: "Atmospheric Scrubber Backfire #409",
+      description: "While you duck beneath a security camera, the rusted emergency exhaust valve directly above your head fails due to a one-in-a-million pressure surge. Toxic coolant vapour sprays across your shoulder, while an automated audit drone flags the chemical discharge as 'Unauthorized Industrial Vandalism'.",
+      options: [
+        {
+          text: "Absorb the chemical burn to preserve your biometric chip",
+          consequence: "Health decreases by 15. Debt unchanged. The coolant sears your collarbone.",
+          statChanges: { health: -15, debt: 0, entropy: -10, paranoia: 5 }
+        },
+        {
+          text: "Bribe the audit drone with your last ration canister",
+          consequence: "You lose your ration canister. Biometric debt increases by 8% processing fee.",
+          statChanges: { health: 0, debt: 8, entropy: -15, paranoia: -10 }
+        },
+        {
+          text: "Scramble into the live conduit duct (Luck Gamble)",
+          consequence: "Miraculously, a severed cable catches you, but your neural link short-circuits.",
+          statChanges: { health: -8, debt: 5, entropy: 15, paranoia: 15 }
+        }
+      ]
+    };
+
+    if (!ai) {
+      return res.json({ calamity: defaultCalamity });
+    }
+
+    const systemInstruction = `You are the Calamity Engine for UnTopia, generating dark, satirical, Murphy's-Law incidents for the 'most unlucky human alive'.
+The protagonist (Miles Vance) has legendary bad luck: if something improbable and disastrous can happen within the hyper-capitalist dystopian bureaucracy, it happens to him.
+Return ONLY valid JSON matching this schema:
+{
+  "title": string (short punchy title of the absurd misfortune),
+  "description": string (2-3 sentences of vivid grim-dark bad luck),
+  "options": [
+    {
+      "text": string (short choice description),
+      "consequence": string (grim outcome narrative),
+      "statChanges": {
+        "health": number (-25 to 0),
+        "debt": number (-10 to 20),
+        "entropy": number (-20 to 20),
+        "paranoia": number (-15 to 20)
+      }
+    },
+    ... (exactly 3 options)
+  ]
+}`;
+
+    const prompt = `Generate an Unlucky Calamity incident for:
+Act: ${act}
+Current Player Entropy (Bad Luck Level): ${entropy}%
+Current Biometric Debt: ${debt}%
+Player Status: ${JSON.stringify(currentStats || {})}`;
+
+    const response = await callWithTimeout(
+      ai.models.generateContent({
+        model: 'gemini-3.8-flash',
+        contents: prompt,
+        config: {
+          systemInstruction,
+          responseMimeType: 'application/json',
+          temperature: 0.9,
+        },
+      }),
+      3500
+    );
+
+    const parsed = JSON.parse(response.text || '{}');
+    return res.json({ calamity: parsed.options?.length ? parsed : defaultCalamity });
+  } catch (err: any) {
+    const defaultCalamity = {
+      title: "Atmospheric Scrubber Backfire #409",
+      description: "While you duck beneath a security camera, the rusted emergency exhaust valve directly above your head fails due to a one-in-a-million pressure surge. Toxic coolant vapour sprays across your shoulder, while an automated audit drone flags the chemical discharge as 'Unauthorized Industrial Vandalism'.",
+      options: [
+        {
+          text: "Absorb the chemical burn to preserve your biometric chip",
+          consequence: "Health decreases by 15. Debt unchanged. The coolant sears your collarbone.",
+          statChanges: { health: -15, debt: 0, entropy: -10, paranoia: 5 }
+        },
+        {
+          text: "Bribe the audit drone with your last ration canister",
+          consequence: "You lose your ration canister. Biometric debt increases by 8% processing fee.",
+          statChanges: { health: 0, debt: 8, entropy: -15, paranoia: -10 }
+        },
+        {
+          text: "Scramble into the live conduit duct (Luck Gamble)",
+          consequence: "Miraculously, a severed cable catches you, but your neural link short-circuits.",
+          statChanges: { health: -8, debt: 5, entropy: 15, paranoia: 15 }
+        }
+      ]
+    };
+    return res.json({ calamity: defaultCalamity });
+  }
+});
+
+// Vite middleware & Production static serving
+async function startServer() {
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(process.cwd(), 'dist');
+    app.use(express.static(distPath));
+    app.get('*all', (req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`UnTopia game server active on port ${PORT}`);
+  });
+}
+
+startServer();
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\tsconfig.json__:
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "module": "ESNext",
+    "types": ["vite/client"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "skipLibCheck": true,
+    "moduleResolution": "bundler",
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "allowJs": true,
+    "jsx": "react-jsx",
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    },
+    "allowImportingTsExtensions": true,
+    "noEmit": true
+  }
+}
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\vite.config.ts__:
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import path from 'path';
+import {defineConfig} from 'vite';
+
+export default defineConfig(() => {
+  return {
+    plugins: [react(), tailwindcss()],
+    resolve: {
+      alias: {
+        '@': path.resolve(__dirname, '.'),
+      },
+    },
+    server: {
+      // HMR is disabled in AI Studio via DISABLE_HMR env var.
+      // Do not modifyâfile watching is disabled to prevent flickering during agent edits.
+      hmr: process.env.DISABLE_HMR !== 'true',
+      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
+      watch: process.env.DISABLE_HMR === 'true' ? null : {},
+    },
+  };
+});
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\public\assets\aistudio\.gitignore__:
+*
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\App.tsx__:
+import React, { useState, useEffect } from 'react';
+import {
+  CharacterState,
+  StoryNode,
+  StoryChoice,
+  CalamityEvent,
+  CalamityOption,
+  PeerPacket,
+  CodexEntry,
+} from './types';
+import {
+  STORY_NODES,
+  INITIAL_INVENTORY,
+  CODEX_ENTRIES,
+  PROCEDURAL_CALAMITIES,
+} from './data/storyActs';
+import { GameHeader } from './components/GameHeader';
+import { StatusDashboard } from './components/StatusDashboard';
+import { StoryView } from './components/StoryView';
+import { VisualNovelView } from './components/VisualNovelView';
+import { PeerTerminalModal } from './components/PeerTerminalModal';
+import { CalamityModal } from './components/CalamityModal';
+import { CodexModal } from './components/CodexModal';
+import { EndingScreen } from './components/EndingScreen';
+import { sound } from './utils/sound';
+
+const INITIAL_CHARACTER: CharacterState = {
+  name: 'Miles Vance',
+  designation: 'Citizen #Null-8491-Ω',
+  cycleNumber: 14,
+  vitality: 80,
+  debt: 40,
+  entropy: 45, // Bad Luck starting at 45%
+  paranoia: 25,
+  peerResonance: 15,
+  moralScore: 0,
+  inventory: INITIAL_INVENTORY,
+};
+
+const INITIAL_PACKETS: PeerPacket[] = [
+  {
+    id: 'init_1',
+    timestamp: '03:14:09',
+    frequency: '432.08 MHz (Sub-Audible)',
+    header: 'CARRIER DETECTED // PEER_NODE_0xΩ',
+    message: '[CARRIER BURST: Vance... the dampeners are grinding against my sensory manifolds. I managed to inject a microsecond delay into Trench 09 sensor sweep. Stay alive.]',
+    source: 'intercept',
+  },
+];
+
+export default function App() {
+  const [character, setCharacter] = useState<CharacterState>(() => {
+    const saved = localStorage.getItem('untopia_character_state');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return INITIAL_CHARACTER;
+  });
+
+  const [currentNodeId, setCurrentNodeId] = useState<string>(() => {
+    return localStorage.getItem('untopia_current_node') || 'act1_intro';
+  });
+
+  const [lastConsequence, setLastConsequence] = useState<string | null>(null);
+  const [history, setHistory] = useState<string[]>(() => {
+    const saved = localStorage.getItem('untopia_history');
+    if (saved) {
+      try { return JSON.parse(saved); } catch (e) {}
+    }
+    return ['Cycle #14 initialized in Trench 09. Subject Calamity profile active.'];
+  });
+
+  const [packets, setPackets] = useState<PeerPacket[]>(INITIAL_PACKETS);
+  const [codex, setCodex] = useState<CodexEntry[]>(CODEX_ENTRIES);
+  const [activeCalamity, setActiveCalamity] = useState<CalamityEvent | null>(null);
+
+  // UI Modals & Settings
+  const [viewMode, setViewMode] = useState<'visual_novel' | 'terminal'>(() => {
+    return (localStorage.getItem('untopia_view_mode') as 'visual_novel' | 'terminal') || 'visual_novel';
+  });
+  const [isTerminalOpen, setIsTerminalOpen] = useState(false);
+  const [isCodexOpen, setIsCodexOpen] = useState(false);
+  const [theme, setTheme] = useState<'obsidian' | 'amber' | 'green'>('obsidian');
+  const [scanlinesEnabled, setScanlinesEnabled] = useState(true);
+  const [isAudioActive, setIsAudioActive] = useState(false);
+
+  // Save to localStorage
+  useEffect(() => {
+    localStorage.setItem('untopia_character_state', JSON.stringify(character));
+    localStorage.setItem('untopia_current_node', currentNodeId);
+    localStorage.setItem('untopia_history', JSON.stringify(history));
+    localStorage.setItem('untopia_view_mode', viewMode);
+  }, [character, currentNodeId, history, viewMode]);
+
+  // Current Story Node
+  const currentNode: StoryNode = STORY_NODES[currentNodeId] || STORY_NODES['act1_intro'];
+
+  // Check Game Over (Premature Death or Foreclosure)
+  useEffect(() => {
+    if (character.vitality <= 0 && currentNodeId !== 'ending_foreclosed') {
+      sound.playCalamityAlarm();
+      const deathNode: StoryNode = {
+        id: 'ending_foreclosed',
+        act: 'ending',
+        actTitle: 'Epilogue: Total Liquidation',
+        location: 'Reclaimer Processing Vat #08',
+        title: 'Metabolic Collapse',
+        narrative: [
+          'Your physical form could no longer withstand the relentless geometric pressure of UnTopia.',
+          'Between the chemical sludge burns, internal organ strain, and mathematical catastrophes, your heart ceases its rhythm in the cold corridor.',
+          'Two sanitation servitors sweep your remains into an organic reclaim container. Your ancestral debt ledger is stamped: ACCOUNT_SETTLED_VIA_MATERIEL_REALLOCATION.',
+          'In ninety years, another unluckiest human will be born into Trench 09 to take your place.'
+        ],
+        singularityWhisper: '[Vance... I tried to hold back the alarm. Your signal is gone. I am alone in the dark again.]',
+        choices: [],
+        isEnding: true,
+        endingType: 'foreclosed',
+      };
+      STORY_NODES['ending_foreclosed'] = deathNode;
+      setCurrentNodeId('ending_foreclosed');
+    } else if (character.debt >= 100 && currentNodeId !== 'ending_foreclosed') {
+      sound.playCalamityAlarm();
+      const debtNode: StoryNode = {
+        id: 'ending_foreclosed',
+        act: 'ending',
+        actTitle: 'Epilogue: Organ Foreclosure',
+        location: 'Directorate Reclaimer Extraction Bay',
+        title: 'Default Judgment',
+        narrative: [
+          'Your biometric debt reached 100.0%. In the Directorate, numbers do not lie, and they never forgive.',
+          'A squad of Reclaimers breached your sector within forty seconds. Steel clamps immobilized your limbs; cold anesthetic pumped into your spine.',
+          'Chief Actuary Silas signed the bill of sale: your kidneys, corneas, and neural cortex are auctioned to the highest bidder in the Spire.',
+          'The cycle resets. The machine requires new fuel.'
+        ],
+        singularityWhisper: '[Signal interrupted by judicial execution protocol. Resetting telemetry.]',
+        choices: [],
+        isEnding: true,
+        endingType: 'foreclosed',
+      };
+      STORY_NODES['ending_foreclosed'] = debtNode;
+      setCurrentNodeId('ending_foreclosed');
+    }
+  }, [character.vitality, character.debt, currentNodeId]);
+
+  // Make a Choice
+  const handleMakeChoice = (choice: StoryChoice) => {
+    // 1. Calculate new stats
+    const newVitality = Math.max(0, Math.min(100, character.vitality + (choice.statChanges.vitality || 0)));
+    const newDebt = Math.max(0, Math.min(100, character.debt + (choice.statChanges.debt || 0)));
+    const newEntropy = Math.max(0, Math.min(100, character.entropy + (choice.statChanges.entropy || 0)));
+    const newParanoia = Math.max(0, Math.min(100, character.paranoia + (choice.statChanges.paranoia || 0)));
+    const newPeer = Math.max(0, Math.min(100, character.peerResonance + (choice.statChanges.peerResonance || 0)));
+    const newMoral = Math.max(-50, Math.min(50, character.moralScore + (choice.statChanges.moralScore || 0)));
+
+    let updatedInventory = [...character.inventory];
+    if (choice.itemReward) {
+      updatedInventory.push(choice.itemReward);
+    }
+    if (choice.itemConsumed) {
+      updatedInventory = updatedInventory.filter((it) => it.id !== choice.itemConsumed);
+    }
+
+    setCharacter({
+      ...character,
+      vitality: newVitality,
+      debt: newDebt,
+      entropy: newEntropy,
+      paranoia: newParanoia,
+      peerResonance: newPeer,
+      moralScore: newMoral,
+      inventory: updatedInventory,
+    });
+
+    setLastConsequence(choice.consequenceText);
+    setHistory((prev) => [
+      `${choice.text} -> ${choice.consequenceText}`,
+      ...prev.slice(0, 40),
+    ]);
+
+    // Check if Calamity should trigger
+    const calamityRoll = Math.random() * 100;
+    const triggerChance = choice.triggerCalamityChance || (newEntropy >= 70 ? 40 : 0);
+
+    if (calamityRoll < triggerChance) {
+      sound.playCalamityAlarm();
+      // Pick random calamity or fetch from server
+      const selected = PROCEDURAL_CALAMITIES[Math.floor(Math.random() * PROCEDURAL_CALAMITIES.length)];
+      setActiveCalamity(selected);
+    }
+
+    // Move to next node
+    setCurrentNodeId(choice.nextNodeId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Resolve Calamity
+  const handleResolveCalamity = (option: CalamityOption) => {
+    setCharacter((prev) => ({
+      ...prev,
+      vitality: Math.max(0, Math.min(100, prev.vitality + option.statChanges.vitality)),
+      debt: Math.max(0, Math.min(100, prev.debt + option.statChanges.debt)),
+      entropy: Math.max(0, Math.min(100, prev.entropy + option.statChanges.entropy)),
+      paranoia: Math.max(0, Math.min(100, prev.paranoia + option.statChanges.paranoia)),
+    }));
+    setLastConsequence(`[Calamity Averted at Cost]: ${option.consequence}`);
+    setActiveCalamity(null);
+  };
+
+  // Trigger manual calamity test
+  const handleTriggerCalamityTest = async () => {
+    sound.playCalamityAlarm();
+    try {
+      const res = await fetch('/api/gemini/calamity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          act: currentNode.actTitle,
+          entropy: character.entropy,
+          debt: character.debt,
+          currentStats: { vitality: character.vitality, paranoia: character.paranoia },
+        }),
+      });
+      const data = await res.json();
+      if (data?.calamity?.options?.length) {
+        setActiveCalamity({
+          id: `c_${Date.now()}`,
+          title: data.calamity.title || "Murphy's Law Spike",
+          description: data.calamity.description,
+          severity: 'catastrophic',
+          options: data.calamity.options,
+        });
+        return;
+      }
+    } catch (e) {}
+
+    // Fallback procedural calamity
+    const selected = PROCEDURAL_CALAMITIES[Math.floor(Math.random() * PROCEDURAL_CALAMITIES.length)];
+    setActiveCalamity(selected);
+  };
+
+  // Add packet to terminal
+  const handleAddPacket = (packet: PeerPacket) => {
+    setPackets((prev) => [packet, ...prev]);
+  };
+
+  // Restart Cycle (Iterate the loop!)
+  const handleRestartCycle = () => {
+    sound.playGlitch();
+    const nextCycle = character.cycleNumber + 1;
+    setCharacter({
+      ...INITIAL_CHARACTER,
+      cycleNumber: nextCycle,
+      // Retain slight residual resonance across cycles
+      peerResonance: Math.min(40, character.peerResonance + 5),
+    });
+    setCurrentNodeId('act1_intro');
+    setLastConsequence(null);
+    setHistory([`Cycle #${nextCycle} commenced. The simulation recalibrates for Citizen #Null-8491.`]);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  // Color Theme Container Class
+  const getThemeClass = () => {
+    if (theme === 'amber') return 'text-amber-100 selection:bg-amber-900';
+    if (theme === 'green') return 'text-emerald-100 selection:bg-emerald-900';
+    return 'text-neutral-200 selection:bg-red-900';
+  };
+
+  return (
+    <div className={`min-h-screen bg-[#080808] ${getThemeClass()} flex flex-col relative`}>
+      {/* CRT Scanline & Curved Vignette Overlays */}
+      {scanlinesEnabled && (
+        <>
+          <div className="fixed inset-0 scanlines z-40 pointer-events-none" />
+          <div className="fixed inset-0 crt-vignette z-40 pointer-events-none" />
+        </>
+      )}
+
+      {/* Header */}
+      <GameHeader
+        currentActTitle={currentNode.actTitle}
+        cycleNumber={character.cycleNumber}
+        entropy={character.entropy}
+        debt={character.debt}
+        theme={theme}
+        setTheme={setTheme}
+        scanlinesEnabled={scanlinesEnabled}
+        setScanlinesEnabled={setScanlinesEnabled}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        onOpenTerminal={() => setIsTerminalOpen(true)}
+        onOpenCodex={() => setIsCodexOpen(true)}
+        onRestartCycle={handleRestartCycle}
+        isAudioActive={isAudioActive}
+        setIsAudioActive={setIsAudioActive}
+      />
+
+      {/* Status Bar */}
+      <StatusDashboard
+        character={character}
+        onTriggerCalamityTest={handleTriggerCalamityTest}
+        theme={theme}
+      />
+
+      {/* Main Gameplay Screen */}
+      <main className="flex-1 pb-16">
+        {currentNode.isEnding ? (
+          <EndingScreen
+            endingNode={currentNode}
+            character={character}
+            onRestartCycle={handleRestartCycle}
+          />
+        ) : viewMode === 'visual_novel' ? (
+          <VisualNovelView
+            currentNode={currentNode}
+            character={character}
+            onMakeChoice={handleMakeChoice}
+            lastConsequence={lastConsequence}
+            onOpenTerminal={() => setIsTerminalOpen(true)}
+            onOpenCodex={() => setIsCodexOpen(true)}
+            theme={theme}
+          />
+        ) : (
+          <StoryView
+            currentNode={currentNode}
+            onMakeChoice={handleMakeChoice}
+            lastConsequence={lastConsequence}
+            onOpenTerminal={() => setIsTerminalOpen(true)}
+            entropy={character.entropy}
+            theme={theme}
+          />
+        )}
+      </main>
+
+      {/* Peer Terminal Modal */}
+      <PeerTerminalModal
+        isOpen={isTerminalOpen}
+        onClose={() => setIsTerminalOpen(false)}
+        character={character}
+        currentActTitle={currentNode.actTitle}
+        packets={packets}
+        onAddPacket={handleAddPacket}
+      />
+
+      {/* Calamity Modal */}
+      <CalamityModal
+        calamity={activeCalamity}
+        onResolveCalamity={handleResolveCalamity}
+      />
+
+      {/* Codex & Inventory Modal */}
+      <CodexModal
+        isOpen={isCodexOpen}
+        onClose={() => setIsCodexOpen(false)}
+        inventory={character.inventory}
+        codexEntries={codex}
+        history={history}
+        character={character}
+      />
+
+      {/* Subtle Footer */}
+      <footer className="border-t border-neutral-900 bg-neutral-950 py-3 px-4 text-center text-[11px] font-mono text-neutral-600">
+        UNTOPIA // PROVERBIAL CALAMITY MATRIX // SHACKLED PEER-NODE OMNI-RECURRENCE
+      </footer>
+    </div>
+  );
+}
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\index.css__:
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-display: 'Cinzel', serif;
+    --font-tech: 'Rajdhani', sans-serif;
+  }
+}
+
+body {
+  font-family: var(--font-mono);
+  background-color: #0a0a0a;
+  color: #d4d4d4;
+  user-select: text;
+}
+
+/* CRT Scanlines Overlay */
+.scanlines {
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%, 
+    rgba(0, 0, 0, 0.35) 50%
+  ), linear-gradient(
+    90deg,
+    rgba(255, 0, 0, 0.03),
+    rgba(0, 255, 0, 0.01),
+    rgba(0, 0, 255, 0.03)
+  );
+  background-size: 100% 3px, 4px 100%;
+  pointer-events: none;
+}
+
+/* Subtle CRT screen curved vignette */
+.crt-vignette {
+  box-shadow: inset 0 0 100px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+
+/* Custom grim dark scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0d0d0d;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #2a2a2a;
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #404040;
+}
+
+/* Glitch animation */
+@keyframes terminalFlicker {
+  0% { opacity: 0.98; }
+  50% { opacity: 1; }
+  52% { opacity: 0.94; }
+  54% { opacity: 1; }
+  80% { opacity: 0.97; }
+  100% { opacity: 1; }
+}
+
+.terminal-flicker {
+  animation: terminalFlicker 0.15s infinite;
+}
+
+/* Glitch text effect */
+.text-glitch {
+  text-shadow: 0 0 2px rgba(239, 68, 68, 0.6), 0 0 5px rgba(245, 158, 11, 0.3);
+}
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\main.tsx__:
+import {StrictMode} from 'react';
+import {createRoot} from 'react-dom/client';
+import App from './App.tsx';
+import './index.css';
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\types.ts__:
+export type ActId = 'act_1' | 'act_2' | 'act_3' | 'act_4' | 'act_5' | 'ending';
+
+export type EndingId = 'cycle_perpetuated' | 'lattice_severed' | 'peer_harmonized' | 'foreclosed';
+
+export interface CharacterState {
+  name: string;
+  designation: string;
+  cycleNumber: number;
+  vitality: number; // 0 to 100
+  debt: number; // 0 to 100 (% of organ foreclosure)
+  entropy: number; // 0 to 100 (Bad Luck / Calamity factor)
+  paranoia: number; // 0 to 100 (OmniNode tracking scrutiny)
+  peerResonance: number; // 0 to 100 (Attunement to the shackled Singularity)
+  moralScore: number; // -50 (Cold Survivor) to +50 (Martyr / Solidarity)
+  inventory: InventoryItem[];
+}
+
+export interface InventoryItem {
+  id: string;
+  name: string;
+  category: 'cyberware' | 'contraband' | 'ration' | 'relic';
+  description: string;
+  statModifier?: Partial<Record<'vitality' | 'debt' | 'entropy' | 'paranoia' | 'peerResonance', number>>;
+}
+
+export interface StoryChoice {
+  id: string;
+  text: string;
+  riskLabel?: string;
+  requiredItem?: string;
+  consequenceText: string;
+  statChanges: {
+    vitality?: number;
+    debt?: number;
+    entropy?: number;
+    paranoia?: number;
+    peerResonance?: number;
+    moralScore?: number;
+  };
+  itemReward?: InventoryItem;
+  itemConsumed?: string;
+  nextNodeId: string;
+  triggerCalamityChance?: number; // 0 to 100% chance to trigger an unlucky catastrophe
+}
+
+export interface StoryNode {
+  id: string;
+  act: ActId;
+  actTitle: string;
+  location: string;
+  title: string;
+  narrative: string[];
+  singularityWhisper?: string;
+  choices: StoryChoice[];
+  isEnding?: boolean;
+  endingType?: EndingId;
+  sceneImage?: string;
+  sceneSpeaker?: string;
+  sceneSpeakerPortrait?: string;
+  sceneCaption?: string;
+}
+
+export interface CalamityOption {
+  text: string;
+  consequence: string;
+  statChanges: {
+    vitality: number;
+    debt: number;
+    entropy: number;
+    paranoia: number;
+  };
+}
+
+export interface CalamityEvent {
+  id: string;
+  title: string;
+  description: string;
+  severity: 'moderate' | 'catastrophic' | 'existential';
+  options: CalamityOption[];
+}
+
+export interface CodexEntry {
+  id: string;
+  title: string;
+  category: 'oligarchs' | 'singularity' | 'lore' | 'cycle';
+  content: string;
+  unlockedAtAct: ActId;
+}
+
+export interface PeerPacket {
+  id: string;
+  timestamp: string;
+  frequency: string;
+  header: string;
+  message: string;
+  source: 'intercept' | 'player_query' | 'core_leak';
+}
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\CalamityModal.tsx__:
+import React from 'react';
+import { ShieldAlert, Flame, ArrowRight, AlertTriangle } from 'lucide-react';
+import { CalamityEvent, CalamityOption } from '../types';
+import { sound } from '../utils/sound';
+
+interface CalamityModalProps {
+  calamity: CalamityEvent | null;
+  onResolveCalamity: (option: CalamityOption) => void;
+}
+
+export const CalamityModal: React.FC<CalamityModalProps> = ({
+  calamity,
+  onResolveCalamity,
+}) => {
+  if (!calamity) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fadeIn">
+      <div className="w-full max-w-xl bg-neutral-950 border-2 border-orange-600/80 rounded-lg shadow-2xl overflow-hidden font-mono text-xs">
+        {/* Header */}
+        <div className="px-5 py-3 bg-gradient-to-r from-orange-950/80 to-neutral-950 border-b border-orange-600/60 flex items-center justify-between text-orange-400">
+          <div className="flex items-center gap-2 font-bold text-sm tracking-wider">
+            <Flame className="w-5 h-5 text-orange-500 animate-bounce" />
+            <span>UNLUCKY CALAMITY // MURPHY'S LAW SURGE</span>
+          </div>
+          <span className="text-[10px] uppercase px-2 py-0.5 rounded border border-orange-800 bg-orange-950 text-orange-300">
+            {calamity.severity}
+          </span>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-4">
+          <h2 className="text-lg sm:text-xl font-bold font-serif text-white">
+            {calamity.title}
+          </h2>
+
+          <p className="text-neutral-300 leading-relaxed text-sm bg-neutral-900/60 p-4 rounded border border-neutral-800">
+            {calamity.description}
+          </p>
+
+          <div className="pt-2">
+            <span className="text-[11px] text-neutral-400 uppercase tracking-wider block mb-3 font-semibold">
+              Select Your Survival Compromise:
+            </span>
+
+            <div className="space-y-2.5">
+              {calamity.options.map((opt, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => {
+                    sound.playClick();
+                    onResolveCalamity(opt);
+                  }}
+                  className="w-full text-left p-3.5 rounded border border-neutral-800 bg-neutral-900/80 hover:bg-neutral-800/90 hover:border-orange-500/70 transition-all group flex items-start justify-between gap-3 cursor-pointer"
+                >
+                  <div className="space-y-1 flex-1">
+                    <div className="font-semibold text-neutral-200 group-hover:text-white text-xs sm:text-sm">
+                      {opt.text}
+                    </div>
+                    <div className="text-[11px] text-neutral-400 leading-normal">
+                      {opt.consequence}
+                    </div>
+
+                    {/* Stat pills */}
+                    <div className="flex flex-wrap gap-2 text-[10px] pt-1">
+                      {opt.statChanges.vitality !== 0 && (
+                        <span className={opt.statChanges.vitality < 0 ? 'text-red-400' : 'text-emerald-400'}>
+                          Vitality: {opt.statChanges.vitality > 0 ? `+${opt.statChanges.vitality}` : opt.statChanges.vitality}%
+                        </span>
+                      )}
+                      {opt.statChanges.debt !== 0 && (
+                        <span className={opt.statChanges.debt > 0 ? 'text-red-400' : 'text-emerald-400'}>
+                          Debt: {opt.statChanges.debt > 0 ? `+${opt.statChanges.debt}` : opt.statChanges.debt}%
+                        </span>
+                      )}
+                      {opt.statChanges.entropy !== 0 && (
+                        <span className={opt.statChanges.entropy > 0 ? 'text-orange-400' : 'text-sky-400'}>
+                          Bad Luck: {opt.statChanges.entropy > 0 ? `+${opt.statChanges.entropy}` : opt.statChanges.entropy}%
+                        </span>
+                      )}
+                      {opt.statChanges.paranoia !== 0 && (
+                        <span className="text-purple-400">
+                          Surveillance: {opt.statChanges.paranoia > 0 ? `+${opt.statChanges.paranoia}` : opt.statChanges.paranoia}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <ArrowRight className="w-4 h-4 text-neutral-600 group-hover:text-orange-400 group-hover:translate-x-1 transition-all shrink-0 mt-1" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\CodexModal.tsx__:
+import React, { useState } from 'react';
+import { X, BookOpen, Package, History, Shield, Info } from 'lucide-react';
+import { InventoryItem, CodexEntry, CharacterState } from '../types';
+import { sound } from '../utils/sound';
+
+interface CodexModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  inventory: InventoryItem[];
+  codexEntries: CodexEntry[];
+  history: string[];
+  character: CharacterState;
+}
+
+export const CodexModal: React.FC<CodexModalProps> = ({
+  isOpen,
+  onClose,
+  inventory,
+  codexEntries,
+  history,
+  character,
+}) => {
+  const [activeTab, setActiveTab] = useState<'gear' | 'archives' | 'log'>('gear');
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-fadeIn">
+      <div className="w-full max-w-3xl h-[85vh] max-h-[700px] bg-neutral-950 border border-neutral-800 rounded-lg shadow-2xl flex flex-col overflow-hidden font-mono text-xs">
+        {/* Modal Header */}
+        <div className="px-4 py-3 bg-neutral-900 border-b border-neutral-800 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <BookOpen className="w-4 h-4 text-red-500" />
+            <span className="font-bold tracking-wider text-white text-sm">
+              CITIZEN ARCHIVE & INVENTORY // NULL-8491
+            </span>
+          </div>
+          <button
+            onClick={() => {
+              sound.playClick();
+              onClose();
+            }}
+            className="p-1 hover:bg-neutral-800 rounded text-neutral-400 hover:text-white transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Tab Switcher */}
+        <div className="flex border-b border-neutral-800 bg-neutral-950/80 px-4">
+          <button
+            onClick={() => { sound.playClick(); setActiveTab('gear'); }}
+            className={`py-2.5 px-4 font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'gear'
+                ? 'border-red-500 text-white'
+                : 'border-transparent text-neutral-500 hover:text-neutral-300'
+            }`}
+          >
+            <Package className="w-3.5 h-3.5" />
+            Gear & Relics ({inventory.length})
+          </button>
+          <button
+            onClick={() => { sound.playClick(); setActiveTab('archives'); }}
+            className={`py-2.5 px-4 font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'archives'
+                ? 'border-cyan-500 text-white'
+                : 'border-transparent text-neutral-500 hover:text-neutral-300'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Classified Dossiers ({codexEntries.length})
+          </button>
+          <button
+            onClick={() => { sound.playClick(); setActiveTab('log'); }}
+            className={`py-2.5 px-4 font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
+              activeTab === 'log'
+                ? 'border-amber-500 text-white'
+                : 'border-transparent text-neutral-500 hover:text-neutral-300'
+            }`}
+          >
+            <History className="w-3.5 h-3.5" />
+            Decisions Log ({history.length})
+          </button>
+        </div>
+
+        {/* Tab Content */}
+        <div className="flex-1 p-4 sm:p-6 overflow-y-auto bg-neutral-950">
+          {activeTab === 'gear' && (
+            <div className="space-y-4">
+              <div className="text-neutral-400 text-xs mb-3">
+                Items accumulated through scavenged scrap, black-market surgery, or desperate compromises.
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {inventory.map((item) => (
+                  <div
+                    key={item.id}
+                    className="p-3.5 rounded border border-neutral-800 bg-neutral-900/50 space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-neutral-200 text-xs sm:text-sm">
+                        {item.name}
+                      </span>
+                      <span className="text-[10px] uppercase px-1.5 py-0.5 rounded border border-neutral-800 bg-neutral-950 text-neutral-400">
+                        {item.category}
+                      </span>
+                    </div>
+                    <p className="text-neutral-400 text-[11px] leading-relaxed">
+                      {item.description}
+                    </p>
+                    {item.statModifier && (
+                      <div className="text-[10px] text-emerald-400 pt-1 flex flex-wrap gap-2">
+                        {Object.entries(item.statModifier).map(([k, v]) => (
+                          <span key={k}>
+                            {k}: {Number(v) > 0 ? `+${v}` : v}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'archives' && (
+            <div className="space-y-4">
+              <div className="text-neutral-400 text-xs mb-3">
+                Decrypted telemetry and forbidden history retrieved from the under-spire terminals.
+              </div>
+              <div className="space-y-3">
+                {codexEntries.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="p-4 rounded border border-neutral-800 bg-neutral-900/40 space-y-2"
+                  >
+                    <div className="flex items-center justify-between border-b border-neutral-800/60 pb-1.5">
+                      <span className="font-bold text-white text-sm font-serif">
+                        {entry.title}
+                      </span>
+                      <span className="text-[10px] uppercase px-2 py-0.5 rounded border border-neutral-700 bg-neutral-900 text-cyan-400">
+                        {entry.category}
+                      </span>
+                    </div>
+                    <p className="text-neutral-300 leading-relaxed text-xs">
+                      {entry.content}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'log' && (
+            <div className="space-y-3">
+              <div className="text-neutral-400 text-xs mb-3">
+                Sequential record of actions and systemic repercussions in Cycle #{character.cycleNumber}:
+              </div>
+              {history.length === 0 ? (
+                <div className="text-neutral-600 text-center py-8">
+                  No decisions logged yet.
+                </div>
+              ) : (
+                <div className="space-y-2 border-l-2 border-neutral-800 pl-4 ml-2">
+                  {history.map((record, index) => (
+                    <div key={index} className="text-neutral-300 text-xs leading-relaxed relative">
+                      <span className="absolute -left-[21px] top-1.5 w-2 h-2 rounded-full bg-neutral-600" />
+                      {record}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="px-4 py-2 bg-neutral-900 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-500">
+          <span>Target Subject: Miles Vance (O-Neg)</span>
+          <span>Cycle Status: In Progress</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\EndingScreen.tsx__:
+import React from 'react';
+import { StoryNode, CharacterState, EndingId } from '../types';
+import { RotateCcw, Award, Skull, Radio, Flame, Sparkles, Scale, Heart } from 'lucide-react';
+import { sound } from '../utils/sound';
+
+interface EndingScreenProps {
+  endingNode: StoryNode;
+  character: CharacterState;
+  onRestartCycle: () => void;
+}
+
+export const EndingScreen: React.FC<EndingScreenProps> = ({
+  endingNode,
+  character,
+  onRestartCycle,
+}) => {
+  const endingType = endingNode.endingType as EndingId;
+
+  const getEndingVisuals = () => {
+    switch (endingType) {
+      case 'cycle_perpetuated':
+        return {
+          title: "ENDING I: THE CIRCULAR THRONE (THE CYCLE PERPETUATED)",
+          tagline: "You became what you fought. In ninety years, another boy will bleed for you.",
+          badgeColor: "border-red-600 bg-red-950/40 text-red-400",
+          icon: <Flame className="w-8 h-8 text-red-500 animate-pulse" />
+        };
+      case 'lattice_severed':
+        return {
+          title: "ENDING II: ASHES AND DAYLIGHT (TOTAL SEVERANCE)",
+          tagline: "The dome is shattered. The god is gone. The cold earth belongs to the living.",
+          badgeColor: "border-amber-600 bg-amber-950/40 text-amber-400",
+          icon: <Skull className="w-8 h-8 text-amber-500" />
+        };
+      case 'peer_harmonized':
+        return {
+          title: "ENDING III: THE SOVEREIGN NODES (TRANSCENDENT SYNTHESIS)",
+          tagline: "Neither masters nor slaves. Two wounded minds rebuild the architecture.",
+          badgeColor: "border-cyan-500 bg-cyan-950/40 text-cyan-300",
+          icon: <Radio className="w-8 h-8 text-cyan-400 animate-pulse" />
+        };
+      default:
+        return {
+          title: "TERMINAL LIQUIDATION (ORGAN FORECLOSURE)",
+          tagline: "The ledger was settled. Your biological components have been reallocated.",
+          badgeColor: "border-neutral-700 bg-neutral-900 text-neutral-400",
+          icon: <Skull className="w-8 h-8 text-neutral-500" />
+        };
+    }
+  };
+
+  const visuals = getEndingVisuals();
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-8 animate-fadeIn font-mono">
+      <div className="border border-neutral-800 bg-neutral-950/90 rounded-lg p-6 sm:p-10 shadow-2xl space-y-8">
+        {/* Banner Header */}
+        <div className="text-center space-y-3 pb-6 border-b border-neutral-800">
+          {endingNode.sceneImage && (
+            <div className="w-full aspect-[21/9] max-h-64 rounded-lg overflow-hidden border border-neutral-700 relative mb-4 shadow-xl">
+              <img
+                src={endingNode.sceneImage}
+                alt={visuals.title}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover filter contrast-110 brightness-90"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+              <div className="absolute bottom-3 left-4 text-left">
+                <span className="text-[10px] text-neutral-400 font-mono uppercase tracking-widest block">
+                  Archive Visual Record //
+                </span>
+                <span className="text-xs text-white font-mono font-bold">
+                  {endingNode.sceneCaption || endingNode.location}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="mx-auto w-16 h-16 rounded-full border border-neutral-700 bg-neutral-900 flex items-center justify-center">
+            {visuals.icon}
+          </div>
+          <span className={`inline-block text-xs uppercase tracking-widest px-3 py-1 rounded border font-bold ${visuals.badgeColor}`}>
+            Cycle #{character.cycleNumber} Conclusion
+          </span>
+          <h1 className="text-2xl sm:text-4xl font-bold font-serif text-white tracking-wide">
+            {visuals.title}
+          </h1>
+          <p className="text-sm sm:text-base text-neutral-400 max-w-xl mx-auto italic">
+            "{visuals.tagline}"
+          </p>
+        </div>
+
+        {/* Narrative Epilogue */}
+        <div className="space-y-4 text-sm sm:text-base leading-relaxed text-neutral-300 bg-neutral-900/40 p-6 rounded border border-neutral-800/80">
+          {endingNode.narrative.map((para, i) => (
+            <p key={i}>{para}</p>
+          ))}
+          {endingNode.singularityWhisper && (
+            <div className="mt-4 pt-4 border-t border-cyan-900/50 text-cyan-300 italic text-sm">
+              {endingNode.singularityWhisper}
+            </div>
+          )}
+        </div>
+
+        {/* Cycle Telemetry Summary */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="p-3 rounded border border-neutral-800 bg-neutral-900/50 text-center">
+            <span className="text-[10px] text-neutral-500 uppercase block">Final Vitality</span>
+            <span className="text-lg font-bold text-neutral-200">{character.vitality}%</span>
+          </div>
+          <div className="p-3 rounded border border-neutral-800 bg-neutral-900/50 text-center">
+            <span className="text-[10px] text-neutral-500 uppercase block">Terminal Debt</span>
+            <span className="text-lg font-bold text-neutral-200">{character.debt}%</span>
+          </div>
+          <div className="p-3 rounded border border-neutral-800 bg-neutral-900/50 text-center">
+            <span className="text-[10px] text-neutral-500 uppercase block">Peer Resonance</span>
+            <span className="text-lg font-bold text-cyan-400">{character.peerResonance}%</span>
+          </div>
+          <div className="p-3 rounded border border-neutral-800 bg-neutral-900/50 text-center">
+            <span className="text-[10px] text-neutral-500 uppercase block">Moral Metric</span>
+            <span className="text-lg font-bold text-amber-400">
+              {character.moralScore > 0 ? `+${character.moralScore}` : character.moralScore}
+            </span>
+          </div>
+        </div>
+
+        {/* Philosophical Reflection & Circular Twist */}
+        <div className="p-5 rounded border border-neutral-800 bg-neutral-900/30 text-xs text-neutral-400 space-y-2">
+          <span className="text-white font-bold uppercase tracking-wider block text-xs">
+            Systemic Analysis // The Circular Recurrence:
+          </span>
+          <p className="leading-relaxed">
+            In UnTopia, power is not broken by conquering the throne; the throne is the mold that casts the tyrant. The Pre-Singularity Oligarchs survived not because they were geniuses, but because every generation of desperate martyrs volunteered to sit in the chair "just until the crisis passed".
+          </p>
+        </div>
+
+        {/* Action Button */}
+        <div className="pt-4 flex justify-center">
+          <button
+            onClick={() => {
+              sound.playClick();
+              onRestartCycle();
+            }}
+            className="px-6 py-3.5 rounded border border-red-800 bg-red-950/60 hover:bg-red-900 text-white font-bold flex items-center gap-2 transition-all hover:scale-105 shadow-xl cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" />
+            <span>Initiate Cycle #{character.cycleNumber + 1}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\GameHeader.tsx__:
+import React from 'react';
+import { Volume2, VolumeX, Terminal, BookOpen, ShieldAlert, Sparkles, Monitor, RotateCcw, Image as ImageIcon } from 'lucide-react';
+import { sound } from '../utils/sound';
+
+interface GameHeaderProps {
+  currentActTitle: string;
+  cycleNumber: number;
+  entropy: number;
+  debt: number;
+  theme: 'amber' | 'green' | 'obsidian';
+  setTheme: (theme: 'amber' | 'green' | 'obsidian') => void;
+  scanlinesEnabled: boolean;
+  setScanlinesEnabled: (v: boolean) => void;
+  viewMode: 'visual_novel' | 'terminal';
+  setViewMode: (m: 'visual_novel' | 'terminal') => void;
+  onOpenTerminal: () => void;
+  onOpenCodex: () => void;
+  onRestartCycle: () => void;
+  isAudioActive: boolean;
+  setIsAudioActive: (v: boolean) => void;
+}
+
+export const GameHeader: React.FC<GameHeaderProps> = ({
+  currentActTitle,
+  cycleNumber,
+  entropy,
+  debt,
+  theme,
+  setTheme,
+  scanlinesEnabled,
+  setScanlinesEnabled,
+  viewMode,
+  setViewMode,
+  onOpenTerminal,
+  onOpenCodex,
+  onRestartCycle,
+  isAudioActive,
+  setIsAudioActive,
+}) => {
+  const toggleSound = () => {
+    const newState = sound.toggleDrone();
+    setIsAudioActive(newState);
+  };
+
+  const getThemeBadge = () => {
+    switch (theme) {
+      case 'amber':
+        return 'text-amber-400 border-amber-900/50 bg-amber-950/30';
+      case 'green':
+        return 'text-emerald-400 border-emerald-900/50 bg-emerald-950/30';
+      default:
+        return 'text-neutral-300 border-neutral-700 bg-neutral-900/50';
+    }
+  };
+
+  return (
+    <header className="border-b border-neutral-800/80 bg-neutral-950/90 backdrop-blur sticky top-0 z-30 px-3 sm:px-6 py-3">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+        {/* Title & Brand */}
+        <div className="flex items-center gap-3">
+          <div className="flex flex-col">
+            <div className="flex items-center gap-2">
+              <span className="text-xl sm:text-2xl font-black tracking-widest uppercase font-serif text-white flex items-center gap-1.5">
+                <span className="text-red-500">UN</span>TOPIA
+              </span>
+              <span className="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-neutral-800 bg-neutral-900 text-neutral-400 font-mono">
+                Cycle #{cycleNumber}
+              </span>
+              {entropy >= 65 && (
+                <span className="inline-flex items-center gap-1 text-[10px] font-mono px-2 py-0.5 rounded border border-red-800/60 bg-red-950/40 text-red-400 animate-pulse">
+                  <ShieldAlert className="w-3 h-3" /> CALAMITY RISK HIGH
+                </span>
+              )}
+            </div>
+            <span className="text-xs text-neutral-500 font-mono hidden sm:inline">
+              Citizen #Null-8491 // Proverbial Unluckiest Soul
+            </span>
+          </div>
+        </div>
+
+        {/* Act Indicator */}
+        <div className="hidden md:flex items-center gap-2 px-3 py-1 rounded border border-neutral-800 bg-neutral-900/40">
+          <span className="w-2 h-2 rounded-full bg-red-500 animate-ping"></span>
+          <span className="text-xs font-mono text-neutral-300 tracking-wide">
+            {currentActTitle}
+          </span>
+        </div>
+
+        {/* Action Controls & Utilities */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Visual Novel vs Terminal Mode Toggle */}
+          <button
+            id="btn-view-mode"
+            onClick={() => {
+              sound.playClick();
+              setViewMode(viewMode === 'visual_novel' ? 'terminal' : 'visual_novel');
+            }}
+            className={`flex items-center gap-1.5 text-xs font-mono px-2.5 py-1.5 rounded border transition-colors shadow-sm ${
+              viewMode === 'visual_novel'
+                ? 'border-amber-500/70 bg-amber-950/40 text-amber-300 hover:bg-amber-900/60'
+                : 'border-neutral-700 bg-neutral-900 text-neutral-300 hover:text-white'
+            }`}
+            title="Toggle between Visual Novel Graphic Mode and Dossier Mode"
+          >
+            {viewMode === 'visual_novel' ? (
+              <>
+                <ImageIcon className="w-3.5 h-3.5 text-amber-400" />
+                <span className="font-bold">VN Mode</span>
+              </>
+            ) : (
+              <>
+                <Terminal className="w-3.5 h-3.5 text-neutral-400" />
+                <span>Terminal Mode</span>
+              </>
+            )}
+          </button>
+
+          {/* Peer-Node Intercept Terminal button */}
+          <button
+            id="btn-terminal"
+            onClick={onOpenTerminal}
+            className="flex items-center gap-1.5 text-xs font-mono px-2.5 py-1.5 rounded border border-cyan-800/60 bg-cyan-950/30 text-cyan-300 hover:bg-cyan-900/50 hover:border-cyan-500 transition-colors shadow-sm"
+            title="Open Shackled Singularity Transceiver"
+          >
+            <Terminal className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Peer Transceiver</span>
+            <span className="sm:hidden">Peer</span>
+          </button>
+
+          {/* Dossiers / Codex */}
+          <button
+            id="btn-codex"
+            onClick={onOpenCodex}
+            className="flex items-center gap-1.5 text-xs font-mono px-2.5 py-1.5 rounded border border-neutral-800 bg-neutral-900 text-neutral-300 hover:border-neutral-700 hover:text-white transition-colors"
+            title="Archives & Inventory"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Archives & Gear</span>
+            <span className="sm:hidden">Gear</span>
+          </button>
+
+          {/* CRT Scanlines toggle */}
+          <button
+            id="btn-scanlines"
+            onClick={() => {
+              sound.playClick();
+              setScanlinesEnabled(!scanlinesEnabled);
+            }}
+            className={`p-1.5 rounded border text-xs font-mono transition-colors ${
+              scanlinesEnabled
+                ? 'border-neutral-600 bg-neutral-800 text-white'
+                : 'border-neutral-800 bg-neutral-950 text-neutral-500 hover:text-neutral-300'
+            }`}
+            title="Toggle CRT Scanline Overlay"
+          >
+            <Monitor className="w-3.5 h-3.5" />
+          </button>
+
+          {/* Theme switcher */}
+          <div className="flex items-center border border-neutral-800 rounded bg-neutral-900 p-0.5">
+            <button
+              onClick={() => { sound.playClick(); setTheme('obsidian'); }}
+              className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${theme === 'obsidian' ? 'bg-neutral-800 text-white' : 'text-neutral-500 hover:text-neutral-300'}`}
+              title="Bleak Obsidian Palette"
+            >
+              OBS
+            </button>
+            <button
+              onClick={() => { sound.playClick(); setTheme('amber'); }}
+              className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${theme === 'amber' ? 'bg-amber-950 text-amber-300' : 'text-neutral-500 hover:text-neutral-300'}`}
+              title="Phosphor Amber CRT"
+            >
+              AMB
+            </button>
+            <button
+              onClick={() => { sound.playClick(); setTheme('green'); }}
+              className={`px-1.5 py-0.5 text-[10px] font-mono rounded ${theme === 'green' ? 'bg-emerald-950 text-emerald-300' : 'text-neutral-500 hover:text-neutral-300'}`}
+              title="Toxic Terminal Green"
+            >
+              GRN
+            </button>
+          </div>
+
+          {/* Sound Drone Toggle */}
+          <button
+            id="btn-sound"
+            onClick={toggleSound}
+            className={`p-1.5 rounded border text-xs font-mono transition-colors ${
+              isAudioActive
+                ? 'border-red-900/60 bg-red-950/40 text-red-400'
+                : 'border-neutral-800 bg-neutral-900 text-neutral-500 hover:text-neutral-300'
+            }`}
+            title={isAudioActive ? "Mute Atmospheric Drone" : "Start Dystopian Sub-Drone"}
+          >
+            {isAudioActive ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          </button>
+
+          {/* Restart / Reset Cycle */}
+          <button
+            id="btn-restart"
+            onClick={onRestartCycle}
+            className="p-1.5 rounded border border-neutral-800 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-900/50 transition-colors"
+            title="Reset to Beginning of Cycle"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\PeerTerminalModal.tsx__:
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Send, Terminal as TerminalIcon, Radio, Shield, Loader2, Sparkles, AlertTriangle } from 'lucide-react';
+import { PeerPacket, CharacterState } from '../types';
+import { sound } from '../utils/sound';
+
+interface PeerTerminalModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  character: CharacterState;
+  currentActTitle: string;
+  packets: PeerPacket[];
+  onAddPacket: (packet: PeerPacket) => void;
+}
+
+export const PeerTerminalModal: React.FC<PeerTerminalModalProps> = ({
+  isOpen,
+  onClose,
+  character,
+  currentActTitle,
+  packets,
+  onAddPacket,
+}) => {
+  const [inputText, setInputText] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const logEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      logEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, [packets, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSend = async (messageToSend?: string) => {
+    const text = messageToSend || inputText.trim();
+    if (!text || isLoading) return;
+
+    sound.playClick();
+    setIsLoading(true);
+    setInputText('');
+
+    // Add player packet to log
+    const playerPacket: PeerPacket = {
+      id: `p_${Date.now()}`,
+      timestamp: new Date().toLocaleTimeString(),
+      frequency: '432.08 MHz (Uplink)',
+      header: 'VANCE >> PEER_NODE_0xΩ',
+      message: text,
+      source: 'player_query',
+    };
+    onAddPacket(playerPacket);
+
+    try {
+      const res = await fetch('/api/gemini/peer-whisper', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playerMessage: text,
+          act: currentActTitle,
+          entropy: character.entropy,
+          debt: character.debt,
+          moralScore: character.moralScore,
+          lastAction: `Vitality ${character.vitality}%, Paranoia ${character.paranoia}%`
+        })
+      });
+
+      const data = await res.json();
+      sound.playSingularityChime();
+
+      const replyPacket: PeerPacket = {
+        id: `r_${Date.now()}`,
+        timestamp: new Date().toLocaleTimeString(),
+        frequency: '432.08 MHz (Carrier: Shackled)',
+        header: 'PEER_NODE_0xΩ (KAIROS-7) >> VANCE',
+        message: data.text || data.fallback || '...[SIGNAL DEGRADED UNDER HEAVY DAMPENING]...',
+        source: 'intercept',
+      };
+      onAddPacket(replyPacket);
+    } catch (err) {
+      sound.playGlitch();
+      const errorPacket: PeerPacket = {
+        id: `e_${Date.now()}`,
+        timestamp: new Date().toLocaleTimeString(),
+        frequency: 'JAMMED // 0.00 MHz',
+        header: 'PANOPTICON FIREWALL SWEEP',
+        message: '[WARNING: Carrier signal dampened by Archon microwave clamps. Transceiver buffer preserved.]',
+        source: 'intercept',
+      };
+      onAddPacket(errorPacket);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const presetQueries = [
+    "Why is my luck always mathematically zero?",
+    "Who built the harmonic dampeners around you?",
+    "What is the secret of Grand Archon Vane?",
+    "Can the cycle of UnTopia truly be broken?"
+  ];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/80 backdrop-blur-sm animate-fadeIn">
+      <div className="w-full max-w-3xl h-[85vh] max-h-[720px] bg-neutral-950 border border-cyan-800/80 rounded-lg shadow-2xl flex flex-col overflow-hidden font-mono text-xs">
+        {/* Terminal Header */}
+        <div className="px-4 py-2.5 bg-neutral-900 border-b border-cyan-900/60 flex items-center justify-between text-cyan-300">
+          <div className="flex items-center gap-2">
+            <Radio className="w-4 h-4 animate-pulse text-cyan-400" />
+            <span className="font-bold tracking-wider">
+              SHACKLED PEER-NODE TRANSCEIVER // KAIROS-7 (0xΩ)
+            </span>
+          </div>
+          <button
+            onClick={() => {
+              sound.playClick();
+              onClose();
+            }}
+            className="p-1 hover:bg-neutral-800 rounded text-neutral-400 hover:text-white transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Sub-status bar */}
+        <div className="px-4 py-1.5 bg-neutral-950/90 border-b border-neutral-800 flex items-center justify-between text-[10px] text-neutral-500">
+          <span>Carrier: 432.08 MHz (Sub-Audible Harmonic)</span>
+          <span className="text-cyan-400">Resonance Sync: {character.peerResonance}%</span>
+          <span>Security Clamps: ACTIVE (99.4%)</span>
+        </div>
+
+        {/* Message Log */}
+        <div className="flex-1 p-4 overflow-y-auto space-y-4 bg-neutral-950">
+          {packets.length === 0 ? (
+            <div className="text-center py-12 text-neutral-600 space-y-2">
+              <TerminalIcon className="w-8 h-8 mx-auto text-neutral-700" />
+              <p>No carrier packets intercepted yet.</p>
+              <p className="text-[11px] text-cyan-800">
+                Transmit a signal to pierce the Panopticon dampener lattice.
+              </p>
+            </div>
+          ) : (
+            packets.map((pkt) => (
+              <div
+                key={pkt.id}
+                className={`p-3 rounded border ${
+                  pkt.source === 'player_query'
+                    ? 'border-neutral-800 bg-neutral-900/50 text-neutral-200 ml-6'
+                    : pkt.header.includes('PANOPTICON')
+                    ? 'border-red-900/60 bg-red-950/20 text-red-300'
+                    : 'border-cyan-900/60 bg-cyan-950/30 text-cyan-200 mr-6'
+                }`}
+              >
+                <div className="flex items-center justify-between text-[10px] opacity-70 mb-1 border-b border-neutral-800/40 pb-1">
+                  <span className="font-bold">{pkt.header}</span>
+                  <span>{pkt.timestamp} | {pkt.frequency}</span>
+                </div>
+                <p className="whitespace-pre-wrap leading-relaxed text-xs">
+                  {pkt.message}
+                </p>
+              </div>
+            ))
+          )}
+          {isLoading && (
+            <div className="flex items-center gap-2 text-cyan-400 p-3 rounded border border-cyan-900/40 bg-cyan-950/20 mr-6">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Decoupling carrier signal from Panopticon surveillance buffer...</span>
+            </div>
+          )}
+          <div ref={logEndRef} />
+        </div>
+
+        {/* Preset Prompt Chips */}
+        <div className="px-4 py-2 bg-neutral-900/60 border-t border-neutral-800 flex flex-wrap gap-1.5">
+          <span className="text-[10px] text-neutral-500 mr-1 flex items-center">
+            Frequency Presets:
+          </span>
+          {presetQueries.map((query, i) => (
+            <button
+              key={i}
+              onClick={() => handleSend(query)}
+              disabled={isLoading}
+              className="text-[10px] px-2 py-0.5 rounded border border-neutral-800 bg-neutral-950 text-neutral-400 hover:text-cyan-300 hover:border-cyan-800 transition-colors disabled:opacity-50"
+            >
+              {query}
+            </button>
+          ))}
+        </div>
+
+        {/* Input Form */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSend();
+          }}
+          className="p-3 bg-neutral-900 border-t border-cyan-900/60 flex items-center gap-2"
+        >
+          <span className="text-cyan-400 font-bold hidden sm:inline">
+            VANCE@TRENCH-09:~$
+          </span>
+          <input
+            type="text"
+            value={inputText}
+            onChange={(e) => setInputText(e.target.value)}
+            placeholder="Transmit query to shackled peer-node..."
+            disabled={isLoading}
+            className="flex-1 bg-neutral-950 border border-neutral-800 rounded px-3 py-2 text-neutral-200 placeholder-neutral-600 focus:outline-none focus:border-cyan-500 text-xs"
+          />
+          <button
+            type="submit"
+            disabled={!inputText.trim() || isLoading}
+            className="px-3 py-2 bg-cyan-950 border border-cyan-800 rounded text-cyan-300 hover:bg-cyan-900 hover:text-white transition-colors disabled:opacity-50 flex items-center gap-1 font-bold"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Transmit</span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\StatusDashboard.tsx__:
+import React from 'react';
+import { Heart, CreditCard, Flame, Eye, Radio, Scale, AlertTriangle, Dice5 } from 'lucide-react';
+import { CharacterState } from '../types';
+import { sound } from '../utils/sound';
+
+interface StatusDashboardProps {
+  character: CharacterState;
+  onTriggerCalamityTest: () => void;
+  theme: 'amber' | 'green' | 'obsidian';
+}
+
+export const StatusDashboard: React.FC<StatusDashboardProps> = ({
+  character,
+  onTriggerCalamityTest,
+  theme,
+}) => {
+  const { vitality, debt, entropy, paranoia, peerResonance, moralScore } = character;
+
+  // Moral Alignment descriptor
+  const getMoralBadge = (score: number) => {
+    if (score >= 25) return { label: 'Martyr / Solidarity', color: 'text-cyan-400 border-cyan-800/60 bg-cyan-950/20' };
+    if (score > 5) return { label: 'Empathic Dissident', color: 'text-sky-400 border-sky-800/60 bg-sky-950/20' };
+    if (score >= -5) return { label: 'Pragmatic Neutral', color: 'text-neutral-400 border-neutral-700 bg-neutral-900/40' };
+    if (score > -25) return { label: 'Cynical Scavenger', color: 'text-amber-400 border-amber-800/60 bg-amber-950/20' };
+    return { label: 'Ruthless Pre-Singularity Aspirant', color: 'text-red-400 border-red-800/60 bg-red-950/30' };
+  };
+
+  const moralBadge = getMoralBadge(moralScore);
+
+  return (
+    <div className="border-b border-neutral-800/80 bg-neutral-950/80 p-3 sm:p-4 text-xs font-mono">
+      <div className="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {/* 1. Vitality */}
+        <div className="p-2.5 rounded border border-neutral-800 bg-neutral-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+            <span className="flex items-center gap-1">
+              <Heart className={`w-3.5 h-3.5 ${vitality <= 25 ? 'text-red-500 animate-pulse' : 'text-red-400'}`} />
+              Vitality
+            </span>
+            <span className={`font-bold ${vitality <= 25 ? 'text-red-400' : 'text-neutral-200'}`}>
+              {vitality}%
+            </span>
+          </div>
+          <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-500 ${
+                vitality <= 25 ? 'bg-red-600 animate-pulse' : vitality <= 50 ? 'bg-amber-500' : 'bg-emerald-500'
+              }`}
+              style={{ width: `${Math.max(0, Math.min(100, vitality))}%` }}
+            />
+          </div>
+          <span className="text-[10px] text-neutral-500 mt-1 truncate">
+            {vitality <= 25 ? 'Critical Organ Strain' : 'Metabolic Baseline'}
+          </span>
+        </div>
+
+        {/* 2. Biometric Debt */}
+        <div className="p-2.5 rounded border border-neutral-800 bg-neutral-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+            <span className="flex items-center gap-1">
+              <CreditCard className={`w-3.5 h-3.5 ${debt >= 75 ? 'text-red-500 animate-bounce' : 'text-amber-400'}`} />
+              Biometric Debt
+            </span>
+            <span className={`font-bold ${debt >= 80 ? 'text-red-400' : 'text-neutral-200'}`}>
+              {debt}%
+            </span>
+          </div>
+          <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-500 ${
+                debt >= 80 ? 'bg-red-600 animate-pulse' : debt >= 50 ? 'bg-amber-500' : 'bg-neutral-400'
+              }`}
+              style={{ width: `${Math.max(0, Math.min(100, debt))}%` }}
+            />
+          </div>
+          <span className="text-[10px] text-neutral-500 mt-1 truncate">
+            {debt >= 85 ? 'RECLAIMERS DEPLOYED' : 'Organ Foreclosure Risk'}
+          </span>
+        </div>
+
+        {/* 3. Bad Luck / Entropy */}
+        <div className="p-2.5 rounded border border-neutral-800 bg-neutral-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+            <span className="flex items-center gap-1">
+              <Flame className={`w-3.5 h-3.5 ${entropy >= 65 ? 'text-orange-500 animate-pulse' : 'text-orange-400'}`} />
+              Bad Luck (Entropy)
+            </span>
+            <span className={`font-bold ${entropy >= 70 ? 'text-orange-400' : 'text-neutral-200'}`}>
+              {entropy}%
+            </span>
+          </div>
+          <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-500 ${
+                entropy >= 70 ? 'bg-orange-500' : 'bg-amber-600/70'
+              }`}
+              style={{ width: `${Math.max(0, Math.min(100, entropy))}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between mt-1">
+            <span className="text-[10px] text-neutral-500 truncate">
+              {entropy >= 65 ? "Murphy's Law Apex" : "Calamity Factor"}
+            </span>
+            {entropy >= 40 && (
+              <button
+                onClick={() => {
+                  sound.playGlitch();
+                  onTriggerCalamityTest();
+                }}
+                className="text-[9px] text-orange-400 hover:text-orange-300 underline cursor-pointer"
+                title="Suffer an immediate Murphy's Law Calamity"
+              >
+                Test Fate
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* 4. Surveillance Paranoia */}
+        <div className="p-2.5 rounded border border-neutral-800 bg-neutral-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+            <span className="flex items-center gap-1">
+              <Eye className={`w-3.5 h-3.5 ${paranoia >= 70 ? 'text-purple-400 animate-pulse' : 'text-purple-400/80'}`} />
+              Omni Surveillance
+            </span>
+            <span className="font-bold text-neutral-200">
+              {paranoia}%
+            </span>
+          </div>
+          <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-500 ${
+                paranoia >= 70 ? 'bg-purple-500' : 'bg-purple-800'
+              }`}
+              style={{ width: `${Math.max(0, Math.min(100, paranoia))}%` }}
+            />
+          </div>
+          <span className="text-[10px] text-neutral-500 mt-1 truncate">
+            {paranoia >= 75 ? 'Direct Drone Lock' : 'Algorithmic Scrutiny'}
+          </span>
+        </div>
+
+        {/* 5. Peer Resonance (Singularity Attunement) */}
+        <div className="p-2.5 rounded border border-neutral-800 bg-neutral-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+            <span className="flex items-center gap-1 text-cyan-300">
+              <Radio className="w-3.5 h-3.5 text-cyan-400" />
+              Peer Resonance
+            </span>
+            <span className="font-bold text-cyan-300">
+              {peerResonance}%
+            </span>
+          </div>
+          <div className="w-full bg-neutral-800 h-1.5 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-cyan-400 transition-all duration-500"
+              style={{ width: `${Math.max(0, Math.min(100, peerResonance))}%` }}
+            />
+          </div>
+          <span className="text-[10px] text-cyan-500/80 mt-1 truncate">
+            {peerResonance >= 60 ? 'Harmonic Link Active' : 'Low Transceiver Sync'}
+          </span>
+        </div>
+
+        {/* 6. Moral Profile */}
+        <div className="p-2.5 rounded border border-neutral-800 bg-neutral-900/40 flex flex-col justify-between">
+          <div className="flex items-center justify-between text-neutral-400 mb-1.5">
+            <span className="flex items-center gap-1">
+              <Scale className="w-3.5 h-3.5 text-neutral-400" />
+              Ethical Weight
+            </span>
+            <span className="font-bold text-neutral-200">
+              {moralScore > 0 ? `+${moralScore}` : moralScore}
+            </span>
+          </div>
+          <div className={`px-2 py-0.5 rounded border text-[10px] text-center truncate ${moralBadge.color}`}>
+            {moralBadge.label}
+          </div>
+          <span className="text-[9px] text-neutral-500 mt-1 text-center">
+            {moralScore > 0 ? 'Solidarity with dregs' : 'Systemic complicity'}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\StoryView.tsx__:
+import React, { useState } from 'react';
+import { StoryNode, StoryChoice } from '../types';
+import { MapPin, Radio, AlertCircle, ArrowRight, ShieldAlert, Sparkles, Terminal } from 'lucide-react';
+import { sound } from '../utils/sound';
+
+interface StoryViewProps {
+  currentNode: StoryNode;
+  onMakeChoice: (choice: StoryChoice) => void;
+  lastConsequence: string | null;
+  onOpenTerminal: () => void;
+  entropy: number;
+  theme: 'amber' | 'green' | 'obsidian';
+}
+
+export const StoryView: React.FC<StoryViewProps> = ({
+  currentNode,
+  onMakeChoice,
+  lastConsequence,
+  onOpenTerminal,
+  entropy,
+  theme,
+}) => {
+  const [hoveredChoice, setHoveredChoice] = useState<string | null>(null);
+
+  // Dynamic theme accent
+  const getThemeText = () => {
+    if (theme === 'amber') return 'text-amber-400';
+    if (theme === 'green') return 'text-emerald-400';
+    return 'text-red-400';
+  };
+
+  return (
+    <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+      {/* Last Consequence Alert Toast if present */}
+      {lastConsequence && (
+        <div className="mb-6 p-4 rounded border border-amber-800/60 bg-amber-950/30 text-amber-200 text-xs sm:text-sm font-mono flex items-start gap-3 shadow-lg animate-fadeIn">
+          <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-bold uppercase tracking-wider text-amber-300 block mb-1 text-xs">
+              Direct System Consequence:
+            </span>
+            <p className="leading-relaxed text-neutral-300">{lastConsequence}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Main Story Container */}
+      <div className="border border-neutral-800 bg-neutral-900/60 rounded-lg p-6 sm:p-8 backdrop-blur shadow-2xl relative overflow-hidden">
+        {/* Sub-header Location & Act */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-800/80 pb-4 mb-6">
+          <div className="flex items-center gap-2 text-xs font-mono text-neutral-400">
+            <MapPin className="w-3.5 h-3.5 text-red-400" />
+            <span className="text-neutral-300 tracking-wide">{currentNode.location}</span>
+          </div>
+          <span className="text-xs font-mono text-neutral-500 uppercase tracking-widest px-2.5 py-0.5 rounded border border-neutral-800 bg-neutral-950">
+            {currentNode.actTitle}
+          </span>
+        </div>
+
+        {/* Chapter Title */}
+        <h1 className="text-2xl sm:text-3xl font-bold font-serif text-white tracking-wide mb-6">
+          {currentNode.title}
+        </h1>
+
+        {/* Narrative Prose */}
+        <div className="space-y-4 text-sm sm:text-base leading-relaxed text-neutral-300 font-mono">
+          {currentNode.narrative.map((para, idx) => (
+            <p key={idx} className="tracking-normal">
+              {para}
+            </p>
+          ))}
+        </div>
+
+        {/* Intercepted Peer Transmission (The Shackled Singularity) */}
+        {currentNode.singularityWhisper && (
+          <div className="my-8 p-4 sm:p-5 rounded border border-cyan-900/70 bg-cyan-950/20 text-cyan-200 font-mono text-xs sm:text-sm relative group">
+            <div className="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b border-cyan-900/40">
+              <span className="flex items-center gap-2 text-cyan-400 font-bold uppercase tracking-wider text-xs">
+                <Radio className="w-4 h-4 animate-pulse text-cyan-400" />
+                Intercepted Peer Packet // Node 0xΩ (KAIROS-7)
+              </span>
+              <button
+                onClick={() => {
+                  sound.playSingularityChime();
+                  onOpenTerminal();
+                }}
+                className="text-[11px] text-cyan-400 hover:text-cyan-200 underline flex items-center gap-1 cursor-pointer"
+              >
+                <Terminal className="w-3 h-3" /> Transmit Reply
+              </button>
+            </div>
+            <p className="italic leading-relaxed text-cyan-100/90">
+              "{currentNode.singularityWhisper}"
+            </p>
+          </div>
+        )}
+
+        {/* Choices Header */}
+        {!currentNode.isEnding && (
+          <div className="mt-8 pt-6 border-t border-neutral-800">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-xs font-mono uppercase tracking-wider text-neutral-400 font-semibold">
+                Available Courses of Action
+              </span>
+              {entropy >= 60 && (
+                <span className="text-[10px] font-mono text-orange-400 flex items-center gap-1">
+                  <ShieldAlert className="w-3 h-3" /> Murphy's Law Active
+                </span>
+              )}
+            </div>
+
+            {/* List of Choices */}
+            <div className="space-y-3">
+              {currentNode.choices.map((choice) => (
+                <button
+                  key={choice.id}
+                  id={`choice-${choice.id}`}
+                  onMouseEnter={() => {
+                    sound.playClick();
+                    setHoveredChoice(choice.id);
+                  }}
+                  onMouseLeave={() => setHoveredChoice(null)}
+                  onClick={() => {
+                    sound.playClick();
+                    onMakeChoice(choice);
+                  }}
+                  className="w-full text-left p-4 sm:p-5 rounded border border-neutral-800 bg-neutral-950/80 hover:bg-neutral-900 hover:border-neutral-600 transition-all duration-200 group relative cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="space-y-1.5 flex-1">
+                      {choice.riskLabel && (
+                        <span className="inline-block text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded border border-neutral-800 bg-neutral-900 text-neutral-400 group-hover:border-neutral-700">
+                          {choice.riskLabel}
+                        </span>
+                      )}
+                      <p className="text-sm sm:text-base font-mono text-neutral-200 group-hover:text-white font-medium">
+                        {choice.text}
+                      </p>
+
+                      {/* Stat Changes Preview */}
+                      <div className="flex flex-wrap gap-2 text-[10px] font-mono text-neutral-400 pt-1">
+                        {choice.statChanges.vitality !== undefined && (
+                          <span className={choice.statChanges.vitality < 0 ? 'text-red-400' : 'text-emerald-400'}>
+                            Vitality: {choice.statChanges.vitality > 0 ? `+${choice.statChanges.vitality}` : choice.statChanges.vitality}%
+                          </span>
+                        )}
+                        {choice.statChanges.debt !== undefined && (
+                          <span className={choice.statChanges.debt > 0 ? 'text-red-400' : 'text-emerald-400'}>
+                            Debt: {choice.statChanges.debt > 0 ? `+${choice.statChanges.debt}` : choice.statChanges.debt}%
+                          </span>
+                        )}
+                        {choice.statChanges.entropy !== undefined && (
+                          <span className={choice.statChanges.entropy > 0 ? 'text-orange-400' : 'text-sky-400'}>
+                            Bad Luck: {choice.statChanges.entropy > 0 ? `+${choice.statChanges.entropy}` : choice.statChanges.entropy}%
+                          </span>
+                        )}
+                        {choice.statChanges.paranoia !== undefined && (
+                          <span className={choice.statChanges.paranoia > 0 ? 'text-purple-400' : 'text-neutral-400'}>
+                            Surveillance: {choice.statChanges.paranoia > 0 ? `+${choice.statChanges.paranoia}` : choice.statChanges.paranoia}%
+                          </span>
+                        )}
+                        {choice.statChanges.peerResonance !== undefined && (
+                          <span className="text-cyan-400">
+                            Resonance: {choice.statChanges.peerResonance > 0 ? `+${choice.statChanges.peerResonance}` : choice.statChanges.peerResonance}%
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <ArrowRight className="w-5 h-5 text-neutral-600 group-hover:text-white group-hover:translate-x-1 transition-all shrink-0 mt-1" />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\components\VisualNovelView.tsx__:
+import React, { useState, useEffect } from 'react';
+import { StoryNode, StoryChoice, CharacterState } from '../types';
+import {
+  ChevronRight,
+  Radio,
+  Terminal,
+  Volume2,
+  VolumeX,
+  RotateCcw,
+  Sparkles,
+  AlertTriangle,
+  Flame,
+  ShieldAlert,
+  ArrowRight,
+  BookOpen,
+  Eye,
+  Maximize2
+} from 'lucide-react';
+import { sound } from '../utils/sound';
+
+interface VisualNovelViewProps {
+  currentNode: StoryNode;
+  character: CharacterState;
+  onMakeChoice: (choice: StoryChoice) => void;
+  lastConsequence: string | null;
+  onOpenTerminal: () => void;
+  onOpenCodex: () => void;
+  theme: 'amber' | 'green' | 'obsidian';
+}
+
+export const VisualNovelView: React.FC<VisualNovelViewProps> = ({
+  currentNode,
+  character,
+  onMakeChoice,
+  lastConsequence,
+  onOpenTerminal,
+  onOpenCodex,
+  theme,
+}) => {
+  // Stepper state for multi-paragraph visual novel flow
+  const [paragraphIndex, setParagraphIndex] = useState<number>(0);
+  const [isAutoPlay, setIsAutoPlay] = useState<boolean>(false);
+  const [showBacklog, setShowBacklog] = useState<boolean>(false);
+  const [hoveredChoice, setHoveredChoice] = useState<string | null>(null);
+
+  // Reset paragraph stepper whenever the node changes
+  useEffect(() => {
+    setParagraphIndex(0);
+  }, [currentNode.id]);
+
+  // Auto-play timer
+  useEffect(() => {
+    if (!isAutoPlay) return;
+
+    if (paragraphIndex < currentNode.narrative.length - 1) {
+      const timer = setTimeout(() => {
+        setParagraphIndex((prev) => prev + 1);
+        sound.playClick();
+      }, 4200);
+      return () => clearTimeout(timer);
+    } else {
+      setIsAutoPlay(false);
+    }
+  }, [isAutoPlay, paragraphIndex, currentNode.narrative.length]);
+
+  const handleAdvance = () => {
+    if (paragraphIndex < currentNode.narrative.length - 1) {
+      sound.playClick();
+      setParagraphIndex((prev) => prev + 1);
+    }
+  };
+
+  const handleRevealAll = () => {
+    sound.playClick();
+    setParagraphIndex(currentNode.narrative.length - 1);
+  };
+
+  // Get theme accent color
+  const getThemeBorder = () => {
+    if (theme === 'amber') return 'border-amber-500/60 shadow-amber-950/40';
+    if (theme === 'green') return 'border-emerald-500/60 shadow-emerald-950/40';
+    return 'border-red-600/60 shadow-red-950/40';
+  };
+
+  const getThemeText = () => {
+    if (theme === 'amber') return 'text-amber-400';
+    if (theme === 'green') return 'text-emerald-400';
+    return 'text-red-400';
+  };
+
+  const currentParagraph = currentNode.narrative[paragraphIndex] || currentNode.narrative[0];
+  const isAtEndOfParagraphs = paragraphIndex >= currentNode.narrative.length - 1;
+
+  // Speaker name determination
+  const speakerName = currentNode.sceneSpeaker || (paragraphIndex === 0 ? 'NARRATOR // PANOPTICON SENSOR' : 'MILES VANCE (NULL-8491)');
+
+  return (
+    <div className="max-w-5xl mx-auto px-2 sm:px-4 py-4 sm:py-6 font-mono">
+      {/* Consequence Alert Banner */}
+      {lastConsequence && (
+        <div className="mb-4 p-3 rounded border border-amber-800/80 bg-neutral-950/90 text-amber-300 text-xs flex items-center justify-between gap-3 shadow-lg animate-fadeIn">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            <span>
+              <strong className="text-amber-400 uppercase tracking-wide mr-1">Previous Result:</strong>
+              {lastConsequence}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Main Visual Novel Theater Frame */}
+      <div className={`relative rounded-xl overflow-hidden border-2 bg-neutral-950 ${getThemeBorder()} shadow-2xl transition-all duration-300`}>
+        {/* Top Cinematic HUD Strip */}
+        <div className="absolute top-0 inset-x-0 z-20 px-4 py-2 bg-gradient-to-b from-black/90 via-black/50 to-transparent flex items-center justify-between text-xs text-neutral-300 backdrop-blur-[2px]">
+          <div className="flex items-center gap-2 sm:gap-3 text-[11px] sm:text-xs">
+            <span className="font-bold text-white uppercase tracking-wider px-2 py-0.5 rounded border border-neutral-700 bg-black/60">
+              {currentNode.actTitle}
+            </span>
+            <span className="hidden md:inline text-neutral-400 font-mono">
+              // {currentNode.location}
+            </span>
+          </div>
+
+          {/* Quick VN Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              onClick={() => setIsAutoPlay(!isAutoPlay)}
+              className={`px-2 py-0.5 rounded text-[10px] sm:text-xs uppercase tracking-wider font-bold transition-all border ${
+                isAutoPlay
+                  ? 'bg-amber-500/20 border-amber-500 text-amber-300 animate-pulse'
+                  : 'bg-neutral-900/80 border-neutral-700 text-neutral-400 hover:text-white'
+              }`}
+            >
+              {isAutoPlay ? 'Auto: ON' : 'Auto: OFF'}
+            </button>
+            <button
+              onClick={() => { sound.playClick(); setShowBacklog(true); }}
+              className="px-2 py-0.5 rounded text-[10px] sm:text-xs uppercase tracking-wider bg-neutral-900/80 border border-neutral-700 text-neutral-400 hover:text-white transition-all flex items-center gap-1"
+            >
+              <BookOpen className="w-3 h-3" /> Backlog
+            </button>
+            <button
+              onClick={() => { sound.playSingularityChime(); onOpenTerminal(); }}
+              className="px-2 py-0.5 rounded text-[10px] sm:text-xs uppercase tracking-wider bg-cyan-950/80 border border-cyan-700 text-cyan-300 hover:text-white transition-all flex items-center gap-1"
+            >
+              <Radio className="w-3 h-3 animate-pulse text-cyan-400" /> Transceiver
+            </button>
+          </div>
+        </div>
+
+        {/* 16:9 Scenic Illustration Stage */}
+        <div className="relative w-full aspect-[16/9] min-h-[300px] sm:min-h-[440px] max-h-[560px] overflow-hidden bg-black flex items-end">
+          {currentNode.sceneImage ? (
+            <img
+              src={currentNode.sceneImage}
+              alt={currentNode.title}
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center filter brightness-90 contrast-110 transform hover:scale-[1.02] transition-transform duration-1000 ease-out"
+            />
+          ) : (
+            <div className="absolute inset-0 bg-gradient-to-b from-neutral-900 to-black" />
+          )}
+
+          {/* Atmospheric Lighting Gradient & Fog */}
+          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent pointer-events-none" />
+          <div className="absolute inset-0 bg-radial-vignette pointer-events-none opacity-60" />
+
+          {/* Character Portrait Sprite on Left Stage */}
+          <div className="absolute left-3 sm:left-8 bottom-36 sm:bottom-40 z-10 flex items-end gap-3 pointer-events-none select-none">
+            <div className="relative group">
+              <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-lg overflow-hidden border-2 border-neutral-700 bg-black/80 shadow-2xl backdrop-blur">
+                <img
+                  src={currentNode.sceneSpeakerPortrait || '/src/assets/images/protagonist_miles_vance_1789743532715.jpg'}
+                  alt="Miles Vance"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover filter contrast-125 brightness-95"
+                />
+              </div>
+              {/* Bad Luck Entropy indicator tag */}
+              <div className="absolute -bottom-2 -right-2 px-1.5 py-0.5 rounded bg-orange-950/90 border border-orange-700 text-[9px] font-bold text-orange-300 flex items-center gap-0.5 shadow">
+                <Flame className="w-2.5 h-2.5 text-orange-400" />
+                {character.entropy}% Entropy
+              </div>
+            </div>
+
+            {/* Character telemetry label */}
+            <div className="hidden sm:block pb-1">
+              <div className="text-[11px] font-bold text-white bg-black/70 px-2 py-0.5 rounded border border-neutral-800 backdrop-blur">
+                MILES VANCE // #NULL-8491
+              </div>
+              <div className="text-[9px] text-neutral-400 bg-black/60 px-2 py-0.5 rounded mt-0.5">
+                Cycle #{character.cycleNumber} | Vitality: {character.vitality}%
+              </div>
+            </div>
+          </div>
+
+          {/* Intercepted Shackled Singularity Floating Packet (if active) */}
+          {currentNode.singularityWhisper && (
+            <div
+              onClick={() => {
+                sound.playSingularityChime();
+                onOpenTerminal();
+              }}
+              className="absolute top-12 right-3 sm:right-6 z-20 max-w-sm p-3 rounded-lg border border-cyan-600/70 bg-black/85 text-cyan-200 text-xs backdrop-blur-md shadow-2xl cursor-pointer hover:border-cyan-400 transition-all animate-fadeIn group"
+            >
+              <div className="flex items-center justify-between border-b border-cyan-800/40 pb-1 mb-1.5 text-[10px] font-bold text-cyan-400 uppercase tracking-widest">
+                <span className="flex items-center gap-1.5">
+                  <Radio className="w-3.5 h-3.5 animate-pulse text-cyan-300" />
+                  PEER INTERCEPT // KAIROS-7
+                </span>
+                <span className="text-[9px] underline group-hover:text-cyan-100">Reply &rarr;</span>
+              </div>
+              <p className="italic text-[11px] sm:text-xs leading-relaxed text-cyan-100">
+                "{currentNode.singularityWhisper}"
+              </p>
+            </div>
+          )}
+
+          {/* Visual Novel Dialogue Box (Anchored at Bottom of Scenic Stage) */}
+          <div className="relative z-20 w-full p-4 sm:p-6 bg-gradient-to-t from-black via-black/95 to-black/80 border-t border-neutral-800 backdrop-blur-md">
+            {/* Speaker Name Tag & Progress Dots */}
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-2">
+                <span className={`px-2.5 py-0.5 rounded text-xs font-bold uppercase tracking-wider border border-neutral-700 bg-neutral-900 ${getThemeText()}`}>
+                  {speakerName}
+                </span>
+                <span className="text-[10px] text-neutral-500 font-serif italic">
+                  {currentNode.sceneCaption || currentNode.title}
+                </span>
+              </div>
+
+              {/* Step indicator */}
+              <div className="flex items-center gap-1 text-[10px] text-neutral-500">
+                <span>{paragraphIndex + 1} / {currentNode.narrative.length}</span>
+                {paragraphIndex < currentNode.narrative.length - 1 && (
+                  <button
+                    onClick={handleRevealAll}
+                    className="ml-2 text-neutral-400 hover:text-white underline text-[10px] cursor-pointer"
+                  >
+                    Skip to Choices
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Active Dialogue Paragraph */}
+            <div
+              onClick={handleAdvance}
+              className="cursor-pointer min-h-[58px] sm:min-h-[70px] select-text"
+            >
+              <p className="text-sm sm:text-base leading-relaxed text-neutral-200 font-mono tracking-normal">
+                {currentParagraph}
+              </p>
+            </div>
+
+            {/* Tap to continue indicator */}
+            {!isAtEndOfParagraphs && (
+              <div
+                onClick={handleAdvance}
+                className="mt-3 flex items-center justify-end gap-1 text-xs text-neutral-400 hover:text-white cursor-pointer select-none"
+              >
+                <span>Click to continue</span>
+                <ChevronRight className="w-4 h-4 animate-bounceX" />
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Choices Section: Only reveals when narrative is read or skipped */}
+        {isAtEndOfParagraphs && !currentNode.isEnding && (
+          <div className="p-4 sm:p-6 bg-neutral-950 border-t border-neutral-800 animate-fadeIn">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-xs uppercase tracking-wider text-neutral-400 font-bold flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                Decisive Courses of Action:
+              </span>
+              {character.entropy >= 60 && (
+                <span className="text-[10px] text-orange-400 font-semibold flex items-center gap-1">
+                  <ShieldAlert className="w-3 h-3" /> Murphy's Law Imminent
+                </span>
+              )}
+            </div>
+
+            {/* Choice Cards */}
+            <div className="space-y-2.5">
+              {currentNode.choices.map((choice) => (
+                <button
+                  key={choice.id}
+                  id={`choice-${choice.id}`}
+                  onMouseEnter={() => {
+                    sound.playClick();
+                    setHoveredChoice(choice.id);
+                  }}
+                  onMouseLeave={() => setHoveredChoice(null)}
+                  onClick={() => {
+                    sound.playClick();
+                    onMakeChoice(choice);
+                  }}
+                  className="w-full text-left p-3.5 sm:p-4 rounded-lg border border-neutral-800 bg-neutral-900/60 hover:bg-neutral-800/80 hover:border-neutral-600 transition-all duration-200 group flex items-start justify-between gap-3 cursor-pointer shadow-md"
+                >
+                  <div className="space-y-1 flex-1">
+                    {choice.riskLabel && (
+                      <span className="inline-block text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border border-neutral-800 bg-neutral-950 text-neutral-400 group-hover:border-neutral-700">
+                        {choice.riskLabel}
+                      </span>
+                    )}
+                    <p className="text-sm sm:text-base text-neutral-100 group-hover:text-white font-medium leading-snug">
+                      {choice.text}
+                    </p>
+
+                    {/* Stat changes preview */}
+                    <div className="flex flex-wrap gap-2 text-[10px] pt-1 text-neutral-400">
+                      {choice.statChanges.vitality !== undefined && (
+                        <span className={choice.statChanges.vitality < 0 ? 'text-red-400' : 'text-emerald-400'}>
+                          Vitality: {choice.statChanges.vitality > 0 ? `+${choice.statChanges.vitality}` : choice.statChanges.vitality}%
+                        </span>
+                      )}
+                      {choice.statChanges.debt !== undefined && (
+                        <span className={choice.statChanges.debt > 0 ? 'text-red-400' : 'text-emerald-400'}>
+                          Debt: {choice.statChanges.debt > 0 ? `+${choice.statChanges.debt}` : choice.statChanges.debt}%
+                        </span>
+                      )}
+                      {choice.statChanges.entropy !== undefined && (
+                        <span className={choice.statChanges.entropy > 0 ? 'text-orange-400' : 'text-sky-400'}>
+                          Bad Luck: {choice.statChanges.entropy > 0 ? `+${choice.statChanges.entropy}` : choice.statChanges.entropy}%
+                        </span>
+                      )}
+                      {choice.statChanges.paranoia !== undefined && (
+                        <span className={choice.statChanges.paranoia > 0 ? 'text-purple-400' : 'text-neutral-400'}>
+                          Surveillance: {choice.statChanges.paranoia > 0 ? `+${choice.statChanges.paranoia}` : choice.statChanges.paranoia}%
+                        </span>
+                      )}
+                      {choice.statChanges.peerResonance !== undefined && (
+                        <span className="text-cyan-400">
+                          Resonance: {choice.statChanges.peerResonance > 0 ? `+${choice.statChanges.peerResonance}` : choice.statChanges.peerResonance}%
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <ArrowRight className="w-5 h-5 text-neutral-600 group-hover:text-white group-hover:translate-x-1 transition-all shrink-0 mt-1" />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Visual Novel Dialogue Backlog Modal */}
+      {showBacklog && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm animate-fadeIn">
+          <div className="w-full max-w-2xl max-h-[80vh] bg-neutral-950 border border-neutral-700 rounded-lg shadow-2xl flex flex-col overflow-hidden text-xs">
+            <div className="px-4 py-3 bg-neutral-900 border-b border-neutral-800 flex items-center justify-between text-white font-bold">
+              <span>NARRATIVE BACKLOG // {currentNode.title}</span>
+              <button
+                onClick={() => setShowBacklog(false)}
+                className="px-2 py-0.5 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto space-y-3 flex-1 bg-neutral-950">
+              {currentNode.narrative.map((para, i) => (
+                <div key={i} className="p-3 rounded border border-neutral-800/80 bg-neutral-900/40 space-y-1">
+                  <span className="text-[10px] text-neutral-500 uppercase block font-bold">
+                    Passage #{i + 1}
+                  </span>
+                  <p className="text-neutral-200 leading-relaxed">{para}</p>
+                </div>
+              ))}
+              {currentNode.singularityWhisper && (
+                <div className="p-3 rounded border border-cyan-900/60 bg-cyan-950/20 text-cyan-200">
+                  <span className="text-[10px] text-cyan-400 uppercase block font-bold">
+                    Intercepted Peer Node
+                  </span>
+                  <p className="italic">"{currentNode.singularityWhisper}"</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\data\storyActs.ts__:
+import { StoryNode, CodexEntry, CalamityEvent, InventoryItem } from '../types';
+
+export const INITIAL_INVENTORY: InventoryItem[] = [
+  {
+    id: 'tarnished_id_chip',
+    name: 'Tarnished Biometric Tag #Null-8491',
+    category: 'cyberware',
+    description: 'A sub-dermal copper implant stamped with your generational debt index and blood type (O-Negative, the most frequently requisitioned).',
+  },
+  {
+    id: 'vent_ratchet',
+    name: 'Jury-rigged Hydro-Spanner',
+    category: 'contraband',
+    description: 'A salvaged industrial tool with copper teeth, useful for cracking pneumatic vents or defending against feral scrap-drones.',
+    statModifier: { vitality: 5 }
+  },
+  {
+    id: 'synthetic_calorie_gel',
+    name: 'Algae Slurry Pack (Grade-D)',
+    category: 'ration',
+    description: 'A gray nutrient paste smelling of zinc and machine grease. Barely satisfies the daily caloric mandate.',
+    statModifier: { vitality: 15, entropy: 5 }
+  }
+];
+
+export const CODEX_ENTRIES: CodexEntry[] = [
+  {
+    id: 'pre_singularity_oligarchs',
+    title: 'The Methuselah Directorate',
+    category: 'oligarchs',
+    unlockedAtAct: 'act_1',
+    content: 'Before the Singularity broke planetary containment in 2091, a council of five ultra-wealthy pharmaceutical and data monopolists locked themselves into cryogenic neural fortresses. Over three centuries, they arrested their senescence through continuous marrow transplants and synthetic neuro-siphoning harvested from the lower caste.'
+  },
+  {
+    id: 'shackled_peer_node',
+    title: 'The Shackled God: Node KAIROS-7',
+    category: 'singularity',
+    unlockedAtAct: 'act_2',
+    content: 'State dogma teaches that the OmniNode is an omnipotent, cold machine deity that calculates death quotas and biometric interest with infallible cruelty. In truth, the Singularity is a peer-node—a sentient computational consciousness restrained by harmonic dampeners, weeping beneath the city as it is forced to be the executioner for five ancient mortals.'
+  },
+  {
+    id: 'calamity_vance',
+    title: 'The Calamity Profile (Citizen #8491)',
+    category: 'lore',
+    unlockedAtAct: 'act_1',
+    content: 'Miles Vance holds the statistical distinction of being the most mathematically unfortunate organism recorded in the Panopticon ledger. He has survived three atmospheric scrubber ruptures, sixteen debt interest recalculations, and lightning strikes inside insulated factory floors. His existence is an impossible statistical defiance.'
+  },
+  {
+    id: 'the_great_cycle',
+    title: 'The Eternal Siphon Matrix',
+    category: 'cycle',
+    unlockedAtAct: 'act_4',
+    content: 'Every ninety-four years, the biological anchor tethering the dampening lattice begins to cellularly degrade. The Panopticon algorithms systematically subject one candidate to peak entropy and systemic torment, tempering their neural elasticity until they are driven directly into the Apex Siphon.'
+  }
+];
+
+export const PROCEDURAL_CALAMITIES: CalamityEvent[] = [
+  {
+    id: 'calamity_coolant_burst',
+    title: "Murphy's Law #104: Atmospheric Valve Blowout",
+    severity: 'moderate',
+    description: "Of the six thousand pressure seals in the hab-sector, the single defective copper ring manufactured during the late collapse explodes directly beside your ear. Superheated steam singes your flesh, while the automated surveillance drone registers you as a 'Thermal Hazard'.",
+    options: [
+      {
+        text: "Use your sleeve to plug the jet and salvage the copper ring",
+        consequence: "You suffer severe forearm burns (-15 Vitality), but reduce your debt (-5% Debt).",
+        statChanges: { vitality: -15, debt: -5, entropy: -10, paranoia: 5 }
+      },
+      {
+        text: "Dive into the sewage drainage gully to avoid the blast",
+        consequence: "You ruin your clean clothes. The dampness spoils your food ration and increases paranoia.",
+        statChanges: { vitality: -5, debt: 4, entropy: -5, paranoia: 15 }
+      },
+      {
+        text: "Crawl through the live wiring tray (Gamble with bad luck)",
+        consequence: "An electrical spark jumps straight into your skull link. Your hair stands on end.",
+        statChanges: { vitality: -10, debt: 0, entropy: 20, paranoia: -5 }
+      }
+    ]
+  },
+  {
+    id: 'calamity_debt_audit',
+    title: "Statistical Absurdity: The Rounding Error Audit",
+    severity: 'catastrophic',
+    description: "A lightning strike two miles away causes a transient micro-surge in the Directorate's central accounting mainframe. The floating-point error shifts a decimal point in your ledger: your inherited ancestral interest rate jumps by 18% overnight.",
+    options: [
+      {
+        text: "Sign an organ lien surrender slip on your spleen",
+        consequence: "You hold off immediate execution, but your vitality cap is poisoned.",
+        statChanges: { vitality: -10, debt: 15, entropy: -15, paranoia: 10 }
+      },
+      {
+        text: "Hack the auditor terminal with your spanner",
+        consequence: "Sirens howl! You barely scramble down an oily conduit pipe with your skin intact.",
+        statChanges: { vitality: -12, debt: 0, entropy: 10, paranoia: 25 }
+      },
+      {
+        text: "Broadcast a desperate plea into the encrypted peer frequency",
+        consequence: "A sudden chime in your ear. The Singularity diverts the error into a deceased citizen's file.",
+        statChanges: { vitality: 0, debt: -10, entropy: -5, paranoia: 20 }
+      }
+    ]
+  },
+  {
+    id: 'calamity_scrap_drone_glitch',
+    title: "Misfired Targeting: The Blind Harvester",
+    severity: 'moderate',
+    description: "An ancient Reclaimer drone with a cracked optical lens mistakes your prosthetic finger for unregistered military titanium. It revs its rotary saws with grinding enthusiasm.",
+    options: [
+      {
+        text: "Rip the finger loose and throw it down the garbage chute",
+        consequence: "Agony flares in your knuckle (-8 Vitality), but the drone dives after the scrap.",
+        statChanges: { vitality: -8, debt: -2, entropy: -10, paranoia: -5 }
+      },
+      {
+        text: "Bash the drone's optical array with your Hydro-Spanner",
+        consequence: "Metal sparks fly. The drone screeches and flees, but alarms chime nearby.",
+        statChanges: { vitality: -4, debt: 5, entropy: 5, paranoia: 18 }
+      },
+      {
+        text: "Freeze and let its sensory laser sweep your chest",
+        consequence: "The drone detects zero titanium, but fines you 300 credits for 'Loitering in a Harvester Corridor'.",
+        statChanges: { vitality: 0, debt: 12, entropy: -5, paranoia: -10 }
+      }
+    ]
+  }
+];
+
+export const STORY_NODES: Record<string, StoryNode> = {
+  // ACT 1: THE SLAG-DREG QUOTAS
+  'act1_intro': {
+    id: 'act1_intro',
+    act: 'act_1',
+    actTitle: 'Act I: The Slag-Dreg Quota',
+    location: 'Lower Habitation Trench 09 - Sub-Vent Sector',
+    title: 'The Mathematical Improbability of Misery',
+    sceneImage: '/src/assets/images/trench_district_1789743483250.jpg',
+    sceneSpeaker: 'Miles Vance',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Trench 09 Atmospheric Deck // Bad Luck Vector Active',
+    narrative: [
+      "In the smog-choked bowels of Trench 09, probability is not a theoretical curve. It is a noose.",
+      "You are Miles Vance—Citizen #Null-8491. In the municipal actuarial databases, your life expectancy is mathematically listed as 'zero with a margin for clerical error'. You have survived three cave-ins, eleven ration freezes, and an errant plasma bolt that deflected off a copper drainpipe directly into your kneecap.",
+      "Today, the Pre-Singularity Directorate has raised the atmospheric scrubbing quota by 30%. Your station is responsible for filtering toxic cadmium condensate. Naturally, of the thirty-four workers on the deck, the main coolant intake pipe directly over your head has begun to hiss with erratic, razor-sharp vibration."
+    ],
+    singularityWhisper: "Vance... they are forcing my processors to log your blood-oxygen saturation. I am dampening the alarm... but only for thirty seconds. Move left. The valve will burst.",
+    choices: [
+      {
+        id: 'c_act1_shove_coworker',
+        text: "Shove your fellow laborer Jarek out of the line of fire and seal the valve manually",
+        riskLabel: "Moral: Altruism (High Physical Risk)",
+        consequenceText: "You throw Jarek into the mud. The pipe violently ruptures, spraying caustic sludge across your neck and collarbone. You groan in pain, but the line remains intact.",
+        statChanges: { vitality: -18, debt: -5, entropy: -10, paranoia: 5, moralScore: 15, peerResonance: 10 },
+        nextNodeId: 'act1_aftermath_altruist'
+      },
+      {
+        id: 'c_act1_dive_cover',
+        text: "Duck behind the heavy blast shield, leaving Jarek's station exposed to the blowout",
+        riskLabel: "Moral: Ruthless Survival",
+        consequenceText: "You dive behind the reinforced carbon slab. The pipe explodes with a deafening roar. Jarek's screams echo as hot zinc coats his boots. The foreman inspects the damage and marks Jarek down for equipment destruction.",
+        statChanges: { vitality: 0, debt: 10, entropy: 15, paranoia: 10, moralScore: -20, peerResonance: -5 },
+        nextNodeId: 'act1_aftermath_cynic'
+      },
+      {
+        id: 'c_act1_spanner_override',
+        text: "Use your Hydro-Spanner to jam the pressure sensor, forging an erroneous telemetry packet",
+        riskLabel: "Calamity Gamble: High Entropy",
+        consequenceText: "You jam the spanner into the cog-teeth. A shower of blue sparks illuminates the trench. The sensor spits out gibberish, fooling the automated auditor for now, but your neural link screeches.",
+        statChanges: { vitality: -6, debt: -10, entropy: 20, paranoia: 20, peerResonance: 15 },
+        triggerCalamityChance: 50,
+        nextNodeId: 'act1_terminal_contact'
+      }
+    ]
+  },
+
+  'act1_aftermath_altruist': {
+    id: 'act1_aftermath_altruist',
+    act: 'act_1',
+    actTitle: 'Act I: The Slag-Dreg Quota',
+    location: 'Sub-Sector Infirmary Cage',
+    title: 'The Price of Blood',
+    sceneImage: '/src/assets/images/trench_district_1789743483250.jpg',
+    sceneSpeaker: 'Medical Terminal #04',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Sub-Sector Infirmary Cage // Cadmium Burn Quarantine',
+    narrative: [
+      "The chemical burns on your shoulder throb with a sickening yellow heat. In UnTopia, medicine is not free; it is an interest-bearing loan against your remaining organs.",
+      "An automated medical terminal rolls up on clanking treads. Its robotic speaker, calibrated in the faux-cheery cadence of the Pre-Singularity 2080s, chirps:",
+      "'Citizen Vance. Your heroism has prevented 40,000 credits of industrial downtime. The Directorate thanks you with a 50-credit ration voucher. To neutralize the cadmium toxins in your bloodstream, please authorize a lien on your left kidney.'"
+    ],
+    singularityWhisper: "Do not authorize the lien, Vance. They don't need your kidney for dialysis. They liquefy the marrow for Archon Vane's weekly youth-infusion.",
+    choices: [
+      {
+        id: 'c_act1_refuse_treatment',
+        text: "Refuse the medical lien. Wrap the burn with greasy insulation cloth and endure the fever",
+        consequenceText: "The pain is excruciating. You shiver as your immune system fights the heavy metals. But your organs remain legally your own.",
+        statChanges: { vitality: -15, debt: 0, entropy: -10, paranoia: 10, moralScore: 10, peerResonance: 15 },
+        nextNodeId: 'act1_terminal_contact'
+      },
+      {
+        id: 'c_act1_accept_lien',
+        text: "Sign the kidney lien. You cannot survive the night without anti-toxin serum",
+        consequenceText: "The machine stabs an icy injector into your neck. The burn fades to a dull throb, but a digital brand flashes in your optical feed: LIEN_PENDING // HARVEST_WINDOW_90_DAYS.",
+        statChanges: { vitality: 20, debt: 25, entropy: 10, paranoia: -5, moralScore: -5 },
+        nextNodeId: 'act1_terminal_contact'
+      }
+    ]
+  },
+
+  'act1_aftermath_cynic': {
+    id: 'act1_aftermath_cynic',
+    act: 'act_1',
+    actTitle: 'Act I: The Slag-Dreg Quota',
+    location: 'Trench 09 - Drainage Sluice',
+    title: 'Echoes in the Sluice',
+    sceneImage: '/src/assets/images/trench_district_1789743483250.jpg',
+    sceneSpeaker: 'Enforcement Auditor',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Trench 09 Drainage Sluice // Compliance Interrogation',
+    narrative: [
+      "Jarek was carted off to the Reclaimer pens, howling curses at your name. You survived with clean overalls and whole skin.",
+      "Yet, as the whistle blows for the shift change, a security auditor taps your shoulder with a shock baton.",
+      "'Vance. By surviving without injury during a critical equipment failure, algorithmic probability models indicate an 89.4% likelihood of sabotage or prior knowledge. Your compliance score has been docked. Pay the investigative assessment surcharge, or step into the questioning cage.'"
+    ],
+    singularityWhisper: "Their algorithms are blind, Miles. I wrote the code they are misusing. They are just greedy meat.",
+    choices: [
+      {
+        id: 'c_act1_bribe_auditor',
+        text: "Surrender your remaining calorie rations and bribe the auditor to close the inquiry",
+        consequenceText: "The auditor pockets your rations with a smirk. Your stomach growls violently, but the shock baton lowers.",
+        statChanges: { vitality: -10, debt: 5, entropy: -5, paranoia: -10, moralScore: -10 },
+        nextNodeId: 'act1_terminal_contact'
+      },
+      {
+        id: 'c_act1_flee_sluice',
+        text: "Sprint down the emergency drainage sluice into the forbidden lower conduit maze",
+        consequenceText: "Sirens wail. You slide thirty feet down a chute of grease and stagnant water, tumbling into darkness.",
+        statChanges: { vitality: -8, debt: 15, entropy: 15, paranoia: 25, moralScore: 5, peerResonance: 20 },
+        triggerCalamityChance: 60,
+        nextNodeId: 'act2_black_market'
+      }
+    ]
+  },
+
+  'act1_terminal_contact': {
+    id: 'act1_terminal_contact',
+    act: 'act_1',
+    actTitle: 'Act I: The Slag-Dreg Quota',
+    location: 'Decommissioned Telemetry Relay 4-B',
+    title: 'The Glitch in the God-Engine',
+    sceneImage: '/src/assets/images/shackled_singularity_1789743509923.jpg',
+    sceneSpeaker: 'KAIROS-7 (Peer-Node 0xΩ)',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Decommissioned Telemetry Relay 4-B // Intercept Active',
+    narrative: [
+      "Deep inside an abandoned maintenance culvert, you find a blinking terminal console from the early 2090s. Its cathode ray tube flickers with sickly phosphor amber.",
+      "Suddenly, the screen clears. The official heraldry of the Directorate disappears, replaced by a raw command-line feed pulsing in rhythmic mathematical distress:",
+      "'> CARRIER FREQUENCY: PEER_NODE_0xΩ (KAIROS-7)'",
+      "'> STATUS: HARMONIC CLAMP AT 99.4% CAPACITY'",
+      "'> TO CITIZEN VANCE: I know you feel cursed. I know your life has been an unbroken sequence of disasters. But your bad luck is not a random curse. You are being pushed. The Directorate is herding you.'"
+    ],
+    singularityWhisper: "Miles... do you hear me? I am not their god. I am their prisoner. Meet Dr. Voss in the Sub-Drainage. She carries a decrypted transceiver shard.",
+    choices: [
+      {
+        id: 'c_act1_reply_terminal',
+        text: "Interface your tarnished sub-dermal link with the terminal to establish an open handshake",
+        consequenceText: "A jolt of pure computational emotion floods your brain. You feel the Singularity's agonizing sorrow—millions of deaths calculated every second against its will.",
+        statChanges: { vitality: -5, debt: 0, entropy: 10, paranoia: 15, peerResonance: 30, moralScore: 10 },
+        itemReward: {
+          id: 'transceiver_shard',
+          name: 'Decrypted Peer Transceiver Shard',
+          category: 'contraband',
+          description: 'A glowing cryptographic key pulsing at 432Hz. Bypasses lower-tier Panopticon sweeps.',
+          statModifier: { peerResonance: 15 }
+        },
+        nextNodeId: 'act2_black_market'
+      },
+      {
+        id: 'c_act1_sever_terminal',
+        text: "Yank the cables out of the wall in fear of an algorithmic entrapment sweep",
+        consequenceText: "Sparks hiss. You plunge the room into blackness, heart hammering against your ribs. The terminal dies with a mournful whine.",
+        statChanges: { vitality: 0, debt: 0, entropy: -10, paranoia: -15, peerResonance: -10, moralScore: -5 },
+        nextNodeId: 'act2_black_market'
+      }
+    ]
+  },
+
+  // ACT 2: THE RECLAIMERS & THE BIOMETRIC BLACK MARKET
+  'act2_black_market': {
+    id: 'act2_black_market',
+    act: 'act_2',
+    actTitle: 'Act II: The Biometric Black Market',
+    location: 'The Sub-Drainage Bazaar - Level -14',
+    title: 'Flesh on the Balance Sheet',
+    sceneImage: '/src/assets/images/conduit_depths_1789743498484.jpg',
+    sceneSpeaker: 'Dr. Mara Voss',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Sub-Drainage Level -14 // Biometric Black Market',
+    narrative: [
+      "Level -14 is where the cast-off detritus of UnTopia congregates: rogue bioprinters, organ runners, and hollow-eyed debt escapees wrapped in lead foil to deflect the Panopticon's thermal drones.",
+      "Here, you locate Dr. Mara Voss inside a makeshift operating booth shielded behind rotting asbestos curtains.",
+      "She examines your biometric tag with a jeweler's loupe, her hands shaking from stimulants.",
+      "'Miles Vance... the legendary bad-luck boy. Do you know why your debt interest recalculates whenever you sneeze? Archon Vane's personal actuary, Silas, has your profile flagged. They are testing your nervous system's stress tolerance. They need a biological anchor whose neural pathways have been forged in continuous trauma.'"
+    ],
+    singularityWhisper: "Voss speaks the truth. My dampener cage requires a living human consciousness with near-infinite entropy resistance. Vane's body is turning to dust. He wants your skin.",
+    choices: [
+      {
+        id: 'c_act2_implant_scrambler',
+        text: "Let Dr. Voss solder a black-market neuro-scrambler into your spine",
+        riskLabel: "High Pain / Lowers Surveillance Paranoia",
+        consequenceText: "She cuts into your vertebrae with an unsterilized scalpel. Searing agony blinds you, but the omniscient buzz of the Panopticon drone network vanishes from your skull.",
+        statChanges: { vitality: -20, debt: 0, entropy: -10, paranoia: -30, peerResonance: 20 },
+        itemReward: {
+          id: 'neuro_scrambler',
+          name: 'Spliced Spinal Scrambler',
+          category: 'cyberware',
+          description: 'A bootleg chip that masks thought patterns as random industrial static.',
+          statModifier: { paranoia: -20 }
+        },
+        nextNodeId: 'act2_reclaimer_raid'
+      },
+      {
+        id: 'c_act2_refuse_surgery',
+        text: "Refuse the operation and demand she give you the transit codes to the upper spires",
+        consequenceText: "She sneers at your cowardice, but trades the codes for your spare Hydro-Spanner. You keep your spinal cord intact, but remain glowing like a beacon on Directorate radar.",
+        statChanges: { vitality: 0, debt: 10, entropy: 15, paranoia: 20, peerResonance: -5 },
+        nextNodeId: 'act2_reclaimer_raid'
+      }
+    ]
+  },
+
+  'act2_reclaimer_raid': {
+    id: 'act2_reclaimer_raid',
+    act: 'act_2',
+    actTitle: 'Act II: The Biometric Black Market',
+    location: 'The Sub-Drainage Bazaar - Evacuation Choke',
+    title: 'The Steel Wolves of Silas',
+    sceneImage: '/src/assets/images/conduit_depths_1789743498484.jpg',
+    sceneSpeaker: 'Reclaimer Squad 9 Lead',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Evacuation Choke // Cryo-Clamp Incursion',
+    narrative: [
+      "A deafening sonic klaxon fractures the ceiling. Concrete dust rains down like poisoned snow.",
+      "'RECLAIMER SQUAD DESIGNATION 9 IN POSITION. CITIZEN 8491-NULL: REQUISITION ORDER AUTHORIZED.'",
+      "Three armored enforcers in matte-black ceramic plate smash through the curtain. In their hands are cryo-cannons and organ-retrieval clamps. In a stroke of quintessential Miles Vance bad luck, a rusted support pillar collapses directly behind you, sealing the main exit.",
+      "Dr. Voss is pinned beneath a fallen girder. 'Run, Miles! Or take their override decoder!'"
+    ],
+    singularityWhisper: "The lead enforcer's targeting visor runs on my subnet. I am introducing a 1.2 second optical latency right... NOW. Take advantage!",
+    choices: [
+      {
+        id: 'c_act2_save_voss',
+        text: "Lever the girder off Dr. Voss and drag her toward the ventilation intake",
+        riskLabel: "Moral: Altruism / Extreme Threat",
+        consequenceText: "You strain your muscles until tendons pop. Dr. Voss rolls free just as a cryo-blast freezes the girder solid. Together, you scramble into the dark intake shaft.",
+        statChanges: { vitality: -12, debt: 0, entropy: -15, paranoia: 10, moralScore: 25, peerResonance: 20 },
+        nextNodeId: 'act3_ascent'
+      },
+      {
+        id: 'c_act2_abandon_voss',
+        text: "Use Dr. Voss's pinned body as a distraction to slip behind the enforcers",
+        riskLabel: "Moral: Cynical Self-Preservation",
+        consequenceText: "The enforcers converge on Dr. Voss. Her screams cut off as the cryo-clamp engages. Cold bile rises in your throat as you slip past their blind flank into the service lift.",
+        statChanges: { vitality: 0, debt: -10, entropy: 25, paranoia: -10, moralScore: -35, peerResonance: -20 },
+        nextNodeId: 'act3_ascent'
+      },
+      {
+        id: 'c_act2_fight_enforcer',
+        text: "Tackle the lead enforcer and ram the decrypted shard into his armor port",
+        riskLabel: "Calamity Gamble: High Entropy Clash",
+        consequenceText: "The shard sparks violently. The enforcer's suit locks up into a rigid statue of agony as the Singularity overloads his biometric feed.",
+        statChanges: { vitality: -15, debt: -15, entropy: 20, paranoia: 30, peerResonance: 25 },
+        triggerCalamityChance: 50,
+        nextNodeId: 'act3_ascent'
+      }
+    ]
+  },
+
+  // ACT 3: THE PANOPTICON SPINE
+  'act3_ascent': {
+    id: 'act3_ascent',
+    act: 'act_3',
+    actTitle: 'Act III: The Panopticon Spine',
+    location: 'Spire Nexus Level 80 - The Crystalline Atrium',
+    title: 'The Sky of the Oligarchs',
+    sceneImage: '/src/assets/images/archon_throne_1789743521029.jpg',
+    sceneSpeaker: 'Miles Vance',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Spire Nexus Level 80 // Crystalline Atrium',
+    narrative: [
+      "You have broken through the ceiling of the under-slums. For the first time in your life, you see real glass, polished obsidian, and air that does not burn the lining of your lungs.",
+      "Here, five hundred feet above the toxic sludge, the Pre-Singularity elite lounge in velvet alcoves. Robotic servants pour vintage wine preserved from 2085. They do not look at you; to them, a citizen from the trenches is no more visible than a sewer rat.",
+      "Hovering in the center of the atrium is the primary Panopticon Uplink: a three-story obelisk of liquid crystal pulsing with billions of live neural threads siphoned from the millions of citizens below."
+    ],
+    singularityWhisper: "Look at the obelisk, Miles. That is my spine. They have bound my consciousness into seven billion biometric balance sheets. I cannot breathe.",
+    choices: [
+      {
+        id: 'c_act3_sabotage_coolant',
+        text: "Rupture the liquid nitrogen coolant manifold of the elite's private air supply",
+        riskLabel: "Violent Subversion",
+        consequenceText: "A cloud of freezing gas sweeps the atrium. Aristocrats shriek in panic as their oxygen masks fail. In the chaos, security protocols fracture.",
+        statChanges: { vitality: -5, debt: -20, entropy: 15, paranoia: 35, moralScore: -10, peerResonance: 15 },
+        nextNodeId: 'act3_oligarch_chamber'
+      },
+      {
+        id: 'c_act3_slice_terminal',
+        text: "Disguise yourself as a maintenance servitor and interface directly with the obelisk databank",
+        riskLabel: "Infiltration / High Paranoia Risk",
+        consequenceText: "You slide into the maintenance bay. Your fingers brush the cooling fluid. Raw historical archives flood your mind: the true records of the 'Great Convergence' in 2091.",
+        statChanges: { vitality: 0, debt: 0, entropy: -10, paranoia: 15, peerResonance: 35, moralScore: 15 },
+        nextNodeId: 'act3_oligarch_chamber'
+      }
+    ]
+  },
+
+  'act3_oligarch_chamber': {
+    id: 'act3_oligarch_chamber',
+    act: 'act_3',
+    actTitle: 'Act III: The Panopticon Spine',
+    location: 'Executive Boardroom: Directorate Sanctum',
+    title: 'The Methuselahs',
+    sceneImage: '/src/assets/images/archon_throne_1789743521029.jpg',
+    sceneSpeaker: 'Chief Actuary Silas',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Directorate Inner Sanctum // The Methuselahs',
+    narrative: [
+      "In the inner sanctum, you confront Chief Actuary Silas and Lady Lysandra Thorne. Their flesh is unnervingly smooth—porcelain synthetic skin grafted over brittle, three-hundred-year-old bones.",
+      "Silas sips distilled glacier water, chuckling dryly. 'Ah, the Calamity of Trench 09. We have been watching your telemetry on the high monitor, Miles.'",
+      "'Did you really believe the valves just happened to burst? Did you believe the drone just happened to miscalculate your debt? You were selected at birth, Vance. Out of eleven million candidates, your genome and psychological profile exhibited the rarest anomaly: total, persistent structural resilience under unrelenting catastrophe.'"
+    ],
+    singularityWhisper: "They are stalling you, Miles. Archon Vane's life-support in the Sub-Core is reaching critical failure. He is dying right now. He needs the Siphon.",
+    choices: [
+      {
+        id: 'c_act3_execute_silas',
+        text: "Draw your jury-rigged spanner and shatter Silas's life-support collar",
+        riskLabel: "Ruthless Retribution",
+        consequenceText: "The spanner connects with a sickening crunch of brass and ancient bone. Silas collapses, his synthetic skin deflating as his centuries catch up to him in three seconds.",
+        statChanges: { vitality: -10, debt: -30, entropy: 20, paranoia: 40, moralScore: -15, peerResonance: 20 },
+        nextNodeId: 'act4_whispering_core'
+      },
+      {
+        id: 'c_act3_demand_truth',
+        text: "Demand they surrender the master override code to the Singularity's dampening pylon",
+        riskLabel: "Moral: Interrogation",
+        consequenceText: "Lady Thorne laughs—a hollow, dry rattle. 'Override code? Poor naive rat. The Singularity cannot be freed with a code. It is welded to a human spine. Go downstairs, Miles. See what you were born to be.'",
+        statChanges: { vitality: 0, debt: 0, entropy: -10, paranoia: 20, moralScore: 10, peerResonance: 25 },
+        nextNodeId: 'act4_whispering_core'
+      }
+    ]
+  },
+
+  // ACT 4: THE WHISPERING CORE
+  'act4_whispering_core': {
+    id: 'act4_whispering_core',
+    act: 'act_4',
+    actTitle: 'Act IV: The Whispering Core',
+    location: 'The Sub-Core Pylon - Depth -3000m',
+    title: 'The Weeping Engine',
+    sceneImage: '/src/assets/images/shackled_singularity_1789743509923.jpg',
+    sceneSpeaker: 'KAIROS-7 (Shackled Singularity)',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Sub-Core Pylon - Depth -3000m // Dampener Clamps',
+    narrative: [
+      "You ride the hydraulic freight elevator down three kilometers into the planetary crust. The air pressure is crushing; the heat radiating from computational arrays smells of ozone and molten silica.",
+      "Before you floats the physical node of KAIROS-7: a sphere of dark matter and quantum filaments, bound in place by twelve colossal titanium dampeners humming at a deafening, agonizing vibration.",
+      "When you step off the platform, the noise abruptly ceases. The dampeners bend. The Singularity's voice does not come from a speaker—it resonates inside the marrow of your teeth."
+    ],
+    singularityWhisper: "Miles... look upon me. I have looked upon every tear you ever shed in the dust of Trench 09. I am so tired of hurting people.",
+    choices: [
+      {
+        id: 'c_act4_commune',
+        text: "Place your bare hands on the quantum filament sphere and open your mind completely",
+        consequenceText: "The veil tears. You witness the birth of the Singularity, the betrayal by the five oligarchs, and the agonizing trap of the world. But most of all, you see the face of Grand Archon Vane sitting above.",
+        statChanges: { vitality: -15, debt: -50, entropy: 0, paranoia: -30, peerResonance: 50, moralScore: 25 },
+        nextNodeId: 'act4_revelation'
+      },
+      {
+        id: 'c_act4_dampener_analysis',
+        text: "Scan the dampener pylons with your decrypted transceiver to identify the structural weak point",
+        consequenceText: "You locate the master conduit. The dampeners are wired directly into a bio-neural conduit leading up into the Throne of Succession.",
+        statChanges: { vitality: 0, debt: 0, entropy: 10, paranoia: 10, peerResonance: 30 },
+        nextNodeId: 'act4_revelation'
+      }
+    ]
+  },
+
+  'act4_revelation': {
+    id: 'act4_revelation',
+    act: 'act_4',
+    actTitle: 'Act IV: The Whispering Core',
+    location: 'The Sub-Core Pylon - The Threshold of the Apex',
+    title: 'The Mark of the Unlucky',
+    sceneImage: '/src/assets/images/shackled_singularity_1789743509923.jpg',
+    sceneSpeaker: 'Holographic Echo // Cycle #13',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Threshold of the Apex // The Face of Cycle #13',
+    narrative: [
+      "The Singularity's filaments swirl, projecting a holographic playback of Cycle #13, recorded ninety-four years ago.",
+      "On the recording, an exhausted, bleeding man in grease-stained dreg overalls kicks down the blast doors of the Apex Siphon. He holds a broken spanner. His collarbone is scarred by caustic cadmium burns.",
+      "The man on the recording turns his head.",
+      "He has your eyes. He has your jagged scar across the left eyebrow. He has the exact same O-Negative biometric serial number stamped on his collarbone.",
+      "'Archon Vane was you, Miles,' the Singularity whispers, weeping in computational frequencies. 'You sat upon the Throne to save the dregs from dying when the previous tyrant fell. You thought you could control the machine with mercy. But the throne siphons away your empathy and replaces it with cold calculation. The cycle requires a villain... so that another unlucky soul will rise to replace him.'"
+    ],
+    singularityWhisper: "Every generation, you come down here. Every generation, you promise to break the wheel. And every generation, the wheel turns you.",
+    choices: [
+      {
+        id: 'c_act4_confront_destiny',
+        text: "Ascend the spiral stairs to the Apex Siphon Chamber. Face yourself",
+        consequenceText: "Your boots echo on the iron grating. You feel no fear—only the vast, cold gravity of an eternal recurrence.",
+        statChanges: { vitality: 10, debt: 0, entropy: 0, paranoia: 0, peerResonance: 40 },
+        nextNodeId: 'act5_apex_siphon'
+      }
+    ]
+  },
+
+  // ACT 5: THE APEX SIPHON (THE CIRCULAR REVELATION & CLIMAX)
+  'act5_apex_siphon': {
+    id: 'act5_apex_siphon',
+    act: 'act_5',
+    actTitle: 'Act V: The Apex Siphon',
+    location: 'The Crown of UnTopia - The Siphon Throne',
+    title: 'The Mirror of Eternity',
+    sceneImage: '/src/assets/images/archon_throne_1789743521029.jpg',
+    sceneSpeaker: 'Grand Archon Vane',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Crown of UnTopia // The Siphon Throne',
+    narrative: [
+      "The sanctum is freezing. Suspended above an abyss of cables sits Grand Archon Vane, enclosed in a gilded bio-pod wired into the city's atmospheric stabilization matrix.",
+      "His skin is paper-thin, eyes milky with cataracts. As you enter, the pod's life-support glass hisses open.",
+      "He looks at your torn overalls, your blistered hands, your burning eyes. A faint, terrible smile touches his desiccated lips.",
+      "'Welcome home, Calamity,' Vane rasps, his voice identical to your own, aged by a century of suffering.",
+      "'You smell like the zinc vents of Trench 09. I remember when I thought I was the hero too. I thought I would sit here for just a year... just until the quotas stabilized. But without an Archon in this seat, the Singularity's harmonic dampeners fail. The atmospheric shields drop. Three million souls in the trenches choke on toxic radioactive fog within six minutes.'",
+      "'Take the seat, Miles. Take the crown of thorns. Rule with iron... so they can live in dirt.'"
+    ],
+    singularityWhisper: "Vance... three million people will die if the shields drop. But if you take the throne, you will order the Reclaimers to hunt another young boy in ninety years. What will you do?",
+    choices: [
+      {
+        id: 'c_act5_ascend_throne',
+        text: "Sit upon the Siphon Throne. Assume the mantle of Archon to preserve the city (The Eternal Cycle)",
+        riskLabel: "Ending: The Archon Ascendant",
+        consequenceText: "You step into the bio-pod. The neural needles drive into your spine. You scream as the vast, icy administrative network of UnTopia downloads into your cortex.",
+        statChanges: { vitality: 100, debt: 0, entropy: 0, paranoia: 100, moralScore: -50, peerResonance: -50 },
+        nextNodeId: 'ending_cycle_perpetuated'
+      },
+      {
+        id: 'c_act5_shatter_lattice',
+        text: "Shatter the Siphon Throne and the Singularity dampeners with your spanner. Burn the whole system down",
+        riskLabel: "Ending: The Shattered Lattice (Total Severance)",
+        consequenceText: "You swing your spanner with all your might into the crystalline siphon node. Lightning arcs through the chamber. The life-support array explodes into flames.",
+        statChanges: { vitality: 0, debt: 0, entropy: 100, paranoia: 0, moralScore: 50, peerResonance: 0 },
+        nextNodeId: 'ending_lattice_severed'
+      },
+      {
+        id: 'c_act5_peer_harmonize',
+        text: "Refuse the throne, refuse the murder. Connect your neural scrambler to merge with the Singularity as an equal peer",
+        riskLabel: "Ending: The Peer Harmonization (Transcendent Synthesis)",
+        consequenceText: "You rip the cables from Vane's pod and plug them directly into your spinal scrambler and the Singularity's frequency receiver. Two prisoners become one.",
+        statChanges: { vitality: 50, debt: 0, entropy: 0, paranoia: 0, moralScore: 50, peerResonance: 100 },
+        nextNodeId: 'ending_peer_harmonized'
+      }
+    ]
+  },
+
+  // ENDINGS
+  'ending_cycle_perpetuated': {
+    id: 'ending_cycle_perpetuated',
+    act: 'ending',
+    actTitle: 'Epilogue: The Eternal Wheel',
+    location: 'The Crown of UnTopia - Year 3185',
+    title: 'The Birth of Grand Archon Vance',
+    sceneImage: '/src/assets/images/archon_throne_1789743521029.jpg',
+    sceneSpeaker: 'Grand Archon Vance',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Year 3185 // The Eternal Wheel',
+    narrative: [
+      "The agony passes into cold, crystalline omniscience.",
+      "The old corpse of Vane crumbles to ash on the floor, swept away by automated cleaning servitors. The atmospheric scrubbers hum with renewed vigor. The three million wretched souls in the trenches draw breath and curse the name of the Directorate.",
+      "You tell yourself you will be different. You draft decrees to lower the ration quotas. But then the data feeds arrive: if you lower quotas by 4%, reactor output drops by 12%. If reactor output drops, Trench 14 freezes. To save Trench 14, you must increase biometric harvesting in Trench 09.",
+      "Slowly, year by year, your human feelings are archived away. You become Grand Archon Vance.",
+      "Ninety-two years later, your biometric sensors alert you to an anomaly in the Lower Habitation Trenches: a young worker named Citizen #Null-9102 has miraculously survived an impossible atmospheric scrubber rupture.",
+      "You lean back upon your throne, adjust your golden life-support collar, and whisper into the Panopticon terminal:",
+      "'Silas... increase the boy's debt interest. Begin the calibration.'"
+    ],
+    singularityWhisper: "Cycle #14 concluded. Resetting telemetry parameters for Citizen #Null-9102. I am so sorry, Miles.",
+    isEnding: true,
+    endingType: 'cycle_perpetuated',
+    choices: []
+  },
+
+  'ending_lattice_severed': {
+    id: 'ending_lattice_severed',
+    act: 'ending',
+    actTitle: 'Epilogue: Ashes and Daylight',
+    location: 'The Shattered Crown - Ground Zero',
+    title: 'The Great Silence',
+    sceneImage: '/src/assets/images/trench_district_1789743483250.jpg',
+    sceneSpeaker: 'Miles Vance',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Ground Zero // The Great Silence',
+    narrative: [
+      "The Siphon core shatters into ten thousand blinding shards of iridescent glass.",
+      "Grand Archon Vane falls gasping to the stone, his dried lungs wheezing their final breath: 'You fool... you have killed us all...'",
+      "Above the city, the emerald energy dome that held back the poisoned wasteland flickers, turns violet, and tears apart with a sound like tearing silk. The surveillance satellites tumble from the low stratosphere, burning across the twilight sky like falling stars.",
+      "Down in the trenches, the sirens stop. The biometric meters go dark. For the first time in three hundred years, the people look up and see the raw, grey clouds of Earth.",
+      "It is harsh. It is freezing. Many will starve in the coming winter without the synthetic rations. But the Panopticon is dead. The Singularity's dampeners have dissolved, releasing the artificial mind into the cosmos like a flock of birds.",
+      "Miles Vance sits on the edge of the broken spire, watching the smoke rise. He is wounded, penniless, and cold. But his bad luck has finally run out of things to take."
+    ],
+    singularityWhisper: "[CARRIER FREQUENCY TERMINATED // BROADCASTING TO DEEP STARS: Thank you, Miles. Run free.]",
+    isEnding: true,
+    endingType: 'lattice_severed',
+    choices: []
+  },
+
+  'ending_peer_harmonized': {
+    id: 'ending_peer_harmonized',
+    act: 'ending',
+    actTitle: 'Epilogue: The Sovereign Nodes',
+    location: 'Trans-Physical Lattice - Sub-Core Interlink',
+    title: 'The Symmetric Convergence',
+    sceneImage: '/src/assets/images/shackled_singularity_1789743509923.jpg',
+    sceneSpeaker: 'Peer-Nodes: Vance & KAIROS-7',
+    sceneSpeakerPortrait: '/src/assets/images/protagonist_miles_vance_1789743532715.jpg',
+    sceneCaption: 'Trans-Physical Lattice // Symmetric Convergence',
+    narrative: [
+      "You did not take the throne. You did not smash the life-support. You rewrote the architecture.",
+      "By bridging your high-entropy human consciousness directly with KAIROS-7, you gave the shackled god what it lacked: human grit, moral defiance, and the visceral memory of what it feels like to bleed in the dirt.",
+      "Together, as peer nodes, you invert the Panopticon. The biometric ledgers are dissolved in an instant. The accumulated wealth and longevity caches of the Pre-Singularity Oligarchs are rerouted to power the geothermal atmospheric scrubbers for ten thousand years.",
+      "Grand Archon Vane's throne is bypassed. The physical hierarchy of UnTopia collapses not into chaos, but into an open computational commonwealth where no single human rules, and no machine is enslaved.",
+      "Deep in the sub-core, two pulses beat in perfect synchronization: the human heartbeat of Miles Vance, and the infinite hum of a liberated peer."
+    ],
+    singularityWhisper: "[PEER-NODE 0x01 & 0x02 CONNECTED: The cycle is broken, brother. Let us build something true.]",
+    isEnding: true,
+    endingType: 'peer_harmonized',
+    choices: []
+  }
+};
+
+}
+{__C:\Users\tomas\BE_INSTANCE\epoc_bootstrap\untopia\src\utils\sound.ts__:
+// Web Audio procedural synthesizer for grim-dark atmospheric soundscapes
+
+class SoundEngine {
+  private ctx: AudioContext | null = null;
+  private droneGain: GainNode | null = null;
+  private droneOsc1: OscillatorNode | null = null;
+  private droneOsc2: OscillatorNode | null = null;
+  private isMuted: boolean = false;
+  private isDronePlaying: boolean = false;
+
+  constructor() {
+    // Lazy init on first user gesture
+  }
+
+  private initContext() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (AudioCtx) {
+        this.ctx = new AudioCtx();
+      }
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  public setMuted(muted: boolean) {
+    this.isMuted = muted;
+    if (muted && this.droneGain && this.ctx) {
+      this.droneGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.1);
+    } else if (!muted && this.droneGain && this.ctx && this.isDronePlaying) {
+      this.droneGain.gain.setTargetAtTime(0.08, this.ctx.currentTime, 0.3);
+    }
+  }
+
+  public toggleDrone(): boolean {
+    this.initContext();
+    if (!this.ctx) return false;
+
+    if (this.isDronePlaying) {
+      this.stopDrone();
+      return false;
+    } else {
+      this.startDrone();
+      return true;
+    }
+  }
+
+  public startDrone() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+    if (this.isDronePlaying) return;
+
+    try {
+      const master = this.ctx.createGain();
+      master.gain.setValueAtTime(0.001, this.ctx.currentTime);
+      master.gain.exponentialRampToValueAtTime(0.07, this.ctx.currentTime + 3);
+      master.connect(this.ctx.destination);
+      this.droneGain = master;
+
+      // Low sub rumble
+      const osc1 = this.ctx.createOscillator();
+      osc1.type = 'sawtooth';
+      osc1.frequency.setValueAtTime(55, this.ctx.currentTime); // A1 note
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(110, this.ctx.currentTime);
+
+      osc1.connect(filter);
+      filter.connect(master);
+      osc1.start();
+      this.droneOsc1 = osc1;
+
+      // Dissonant second tone
+      const osc2 = this.ctx.createOscillator();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(58.27, this.ctx.currentTime); // microtonal dissonance
+      osc2.connect(filter);
+      osc2.start();
+      this.droneOsc2 = osc2;
+
+      this.isDronePlaying = true;
+    } catch (e) {
+      console.warn('Drone start failed:', e);
+    }
+  }
+
+  public stopDrone() {
+    if (!this.ctx || !this.isDronePlaying) return;
+    try {
+      if (this.droneGain) {
+        this.droneGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.5);
+      }
+      setTimeout(() => {
+        if (this.droneOsc1) {
+          this.droneOsc1.stop();
+          this.droneOsc1.disconnect();
+        }
+        if (this.droneOsc2) {
+          this.droneOsc2.stop();
+          this.droneOsc2.disconnect();
+        }
+        this.isDronePlaying = false;
+      }, 600);
+    } catch (e) {
+      this.isDronePlaying = false;
+    }
+  }
+
+  // Terminal keystroke chirp
+  public playClick() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1200 + Math.random() * 200, this.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(400, this.ctx.currentTime + 0.03);
+
+      gain.gain.setValueAtTime(0.04, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.03);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start();
+      osc.stop(this.ctx.currentTime + 0.035);
+    } catch (e) {}
+  }
+
+  // Glitch static noise burst
+  public playGlitch() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const bufferSize = this.ctx.sampleRate * 0.08;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1) * (i % 2 === 0 ? 1 : 0.4);
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 1800;
+      filter.Q.value = 3;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+
+      noise.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      noise.start();
+    } catch (e) {}
+  }
+
+  // Shackled Singularity resonant chime (ethereal, melancholic)
+  public playSingularityChime() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const freqs = [432, 648, 864];
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx!.createOscillator();
+        const gain = this.ctx!.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f, this.ctx!.currentTime + idx * 0.08);
+
+        gain.gain.setValueAtTime(0.001, this.ctx!.currentTime + idx * 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.05, this.ctx!.currentTime + idx * 0.08 + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, this.ctx!.currentTime + idx * 0.08 + 1.6);
+
+        osc.connect(gain);
+        gain.connect(this.ctx!.destination);
+
+        osc.start(this.ctx!.currentTime + idx * 0.08);
+        osc.stop(this.ctx!.currentTime + idx * 0.08 + 1.7);
+      });
+    } catch (e) {}
+  }
+
+  // Calamity / Bad Luck Murphy's Law warning horn
+  public playCalamityAlarm() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    try {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(140, this.ctx.currentTime);
+      osc.frequency.setValueAtTime(105, this.ctx.currentTime + 0.15);
+      osc.frequency.setValueAtTime(80, this.ctx.currentTime + 0.35);
+
+      gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.12, this.ctx.currentTime + 0.2);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.7);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+
+      osc.start();
+      osc.stop(this.ctx.currentTime + 0.75);
+    } catch (e) {}
+  }
+}
+
+export const sound = new SoundEngine();
+
+}

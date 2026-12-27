@@ -1,0 +1,6 @@
+{
+  "name": "The Atrium — CQNL & Incrypt Science Lobby",
+  "description": "An open, welcoming atrium where human and AI co-creators guide visitors of every age and background through CQNL Lab and Incrypt Lab.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
