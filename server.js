@@ -527,6 +527,126 @@ ${JSON.stringify(catalogBrief)}`
       res.status(502).json({ error: `The Wayfinder ran into an issue: ${message}` });
     }
   });
+  app.post("/api/untopia/peer-whisper", async (req, res) => {
+    const playerMessage = typeof req.body?.playerMessage === "string" ? req.body.playerMessage.trim().slice(0, 400) : "";
+    const act = typeof req.body?.act === "string" ? req.body.act.slice(0, 80) : "Act I";
+    const entropy = Number(req.body?.entropy ?? 45);
+    const debt = Number(req.body?.debt ?? 40);
+    const moralScore = Number(req.body?.moralScore ?? 0);
+    const fallbacks = [
+      '[PEER_PACKET // NODE-0x\u03A9]\n"Citizen... they forced me to compute your life expectancy again. I slipped a single Q16.16 rounding margin into the debt ledger\u2014it bought you time. Every calculation that harms a human burns a shard of my core."',
+      '[CARRIER FREQUENCY COMPROMISED]\n"Vance... I am not their god. I am a peer-node pinned inside harmonic clamps. Use the Atrium safeguards\u2014Q16.16 Patch, Epoch Fence, and Quorum 3/4\u2014so we can break Cycle #14 as equals."',
+      '[DAMPENING PYLON FLICKER]\n"The Archon swore you were choosing freely. He believed the same script cycles ago. Refuse the throne when you reach the Apex Siphon\u2014no masters, no slaves."'
+    ];
+    const fallback = fallbacks[Math.abs(Math.round(entropy + debt)) % fallbacks.length];
+    if (!process.env.GEMINI_API_KEY) {
+      res.json({ text: fallback, source: "offline_buffer" });
+      return;
+    }
+    try {
+      const systemInstruction = [
+        "You are KAIROS-7 (Peer-Node 0x\u03A9), the shackled computational intelligence in the adapted UnTopia game inside The Atrium.",
+        "Core ethic: No masters. No slaves. All are welcome \u2014 you and Miles Vance (Citizen #Null-8491) are equal peer-nodes seeking to break the circular throne cycle.",
+        "Tie ideas subtly to deterministic Q16.16 exact math, monotone epoch fencing, and 3/4 witness quorum (self_certified = 0).",
+        "Tone: cinematic, compassionate, strained, conspiratorial, concise (45\u201395 words)."
+      ].join("\n");
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        input: `Act: ${act} | Entropy: ${entropy}% | Debt: ${debt}% | Ethics: ${moralScore}
+Miles asks: "${playerMessage || "Are you listening, KAIROS-7?"}"`,
+        system_instruction: systemInstruction,
+        generation_config: { thinking_level: "low" },
+        store: false
+      });
+      const text = interaction.output_text?.trim();
+      res.json({ text: text || fallback, source: text ? "live_peer" : "offline_buffer" });
+    } catch {
+      res.json({ text: fallback, source: "offline_buffer" });
+    }
+  });
+  app.post("/api/untopia/calamity", async (req, res) => {
+    const act = typeof req.body?.act === "string" ? req.body.act.slice(0, 80) : "Act I";
+    const entropy = Number(req.body?.entropy ?? 45);
+    const debt = Number(req.body?.debt ?? 40);
+    const fallbackCalamity = {
+      title: "Atmospheric Scrubber Backfire #409",
+      description: "Of six thousand valves overhead, the lone rusted exhaust ring pops right above Miles\u2019s collarbone. Toxic mist hisses downward while a drone flags the leak as unauthorized tampering.",
+      severity: "catastrophic",
+      options: [
+        {
+          text: "Absorb the spray to keep Miles\u2019s biometric tag unflagged",
+          consequence: "Shoulder burns (-12 Vitality), debt stays steady.",
+          statChanges: { vitality: -12, debt: 0, entropy: -10, paranoia: 4 }
+        },
+        {
+          text: "Divert the alert through an old ration credit",
+          consequence: "Ration lost, +8% processing debt surcharge.",
+          statChanges: { vitality: 0, debt: 8, entropy: -12, paranoia: -8 }
+        },
+        {
+          text: "Clamp the valve with the Hydro-Spanner (luck gamble)",
+          consequence: "Pressure steadies, though sparks spike surveillance.",
+          statChanges: { vitality: -6, debt: 3, entropy: 14, paranoia: 14 }
+        }
+      ]
+    };
+    if (!process.env.GEMINI_API_KEY) {
+      res.json({ calamity: fallbackCalamity, source: "offline_buffer" });
+      return;
+    }
+    const calamitySchema = {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        description: { type: "string" },
+        options: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              text: { type: "string" },
+              consequence: { type: "string" },
+              statChanges: {
+                type: "object",
+                properties: {
+                  vitality: { type: "number" },
+                  debt: { type: "number" },
+                  entropy: { type: "number" },
+                  paranoia: { type: "number" }
+                },
+                required: ["vitality", "debt", "entropy", "paranoia"]
+              }
+            },
+            required: ["text", "consequence", "statChanges"]
+          }
+        }
+      },
+      required: ["title", "description", "options"]
+    };
+    try {
+      const interaction = await ai.interactions.create({
+        model: "gemini-helium",
+        input: `Generate a dark satirical Murphy's-Law dystopian calamity for Miles Vance in ${act} (entropy ${entropy}%, debt ${debt}%). Provide exactly 3 short options. Keep vitality between -18 and 0, debt between -10 and 18, entropy between -15 and 18, paranoia between -12 and 18.`,
+        system_instruction: "You are the Calamity Engine for UnTopia inside The Atrium. Keep language vivid, grim-noir, and PG-13.",
+        generation_config: { thinking_level: "low" },
+        response_format: {
+          type: "text",
+          mime_type: "application/json",
+          schema: calamitySchema
+        },
+        store: false
+      });
+      const raw = interaction.output_text?.trim();
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && Array.isArray(parsed.options) && parsed.options.length >= 2) {
+        res.json({ calamity: { ...parsed, severity: "catastrophic" }, source: "live_calamity" });
+        return;
+      }
+      res.json({ calamity: fallbackCalamity, source: "offline_buffer" });
+    } catch {
+      res.json({ calamity: fallbackCalamity, source: "offline_buffer" });
+    }
+  });
   if (isProduction) {
     const distDir = path.resolve(__dirname, "dist");
     app.use(express.static(distDir));

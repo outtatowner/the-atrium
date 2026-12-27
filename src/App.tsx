@@ -14,6 +14,8 @@ import { PassportDrawer } from './components/PassportDrawer';
 import { LivingStoryModal } from './components/story/LivingStoryModal';
 import { StoryShowcaseBand } from './components/StoryShowcaseBand';
 import { TwinLabsGallery } from './components/TwinLabsGallery';
+import { VolumetricAtriumModal } from './components/VolumetricAtriumModal';
+import { VolumetricPreviewBand } from './components/VolumetricPreviewBand';
 import { WayfinderDesk } from './components/WayfinderDesk';
 import { WelcomePage } from './components/WelcomePage';
 import {
@@ -50,6 +52,8 @@ export default function App() {
   const [quorumSealOpen, setQuorumSealOpen] = useState(false);
   const [untopiaOpen, setUntopiaOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
+  const [volumetricOpen, setVolumetricOpen] = useState(false);
+  const [volumetricNodeId, setVolumetricNodeId] = useState<string | undefined>(undefined);
   const [arcadeRevision, setArcadeRevision] = useState(0);
 
   useEffect(() => {
@@ -71,6 +75,10 @@ export default function App() {
       setQuorumSealOpen(true);
     } else if (arcadeParam === 'untopia') {
       setUntopiaOpen(true);
+    } else if (params.get('space') === '3d') {
+      const nodeParam = params.get('node');
+      if (nodeParam) setVolumetricNodeId(nodeParam);
+      setVolumetricOpen(true);
     } else if (params.get('story') === '1') {
       setStoryOpen(true);
     } else if (params.get('autostart') === '1') {
@@ -110,9 +118,15 @@ export default function App() {
     setArcadeRevision((r) => r + 1);
   }
 
-  function handleLaunchFromWelcome(game: 'covalent' | 'signal' | 'quorum') {
+  function handleOpenVolumetric(nodeId?: string) {
+    setVolumetricNodeId(nodeId);
+    setVolumetricOpen(true);
+  }
+
+  function handleLaunchFromWelcome(game: 'covalent' | 'signal' | 'quorum' | 'untopia') {
     if (game === 'covalent') setCovalentOpen(true);
     else if (game === 'signal') setSignalGateOpen(true);
+    else if (game === 'untopia') setUntopiaOpen(true);
     else setQuorumSealOpen(true);
   }
 
@@ -163,9 +177,12 @@ export default function App() {
           <HeroAtrium
             onOpenWelcome={handleOpenWelcome}
             onOpenStory={() => setStoryOpen(true)}
+            onOpenVolumetric={() => handleOpenVolumetric(undefined)}
             onJumpToArcade={() => handleNavigateSection('arcade')}
             onExploreAtrium={() => handleNavigateSection('atrium-walk')}
           />
+
+          <VolumetricPreviewBand onOpenVolumetric={handleOpenVolumetric} />
 
           <StoryShowcaseBand onOpenStory={() => setStoryOpen(true)} />
 
@@ -349,6 +366,16 @@ export default function App() {
           setStoryOpen(false);
           handleOpenWelcome();
         }}
+      />
+
+      <VolumetricAtriumModal
+        open={volumetricOpen}
+        lens={passport.lens}
+        initialNodeId={volumetricNodeId}
+        onChangeLens={handleChangeLens}
+        onClose={() => setVolumetricOpen(false)}
+        onInspectRoom={setInspected}
+        onLaunchArcade={handleLaunchFromWelcome}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Gamepad2, Play } from 'lucide-react';
+import { ArrowDown, ArrowRight, Footprints, Gamepad2, Play } from 'lucide-react';
 import { useState } from 'react';
 
 const HERO_IMAGE = '/src/assets/images/atrium_hero_hall_1798320495742.jpg';
@@ -6,6 +6,7 @@ const HERO_IMAGE = '/src/assets/images/atrium_hero_hall_1798320495742.jpg';
 interface HeroAtriumProps {
   onOpenWelcome: () => void;
   onOpenStory: () => void;
+  onOpenVolumetric: () => void;
   onJumpToArcade: () => void;
   onExploreAtrium: () => void;
 }
@@ -13,6 +14,7 @@ interface HeroAtriumProps {
 export function HeroAtrium({
   onOpenWelcome,
   onOpenStory,
+  onOpenVolumetric,
   onJumpToArcade,
   onExploreAtrium,
 }: HeroAtriumProps) {
@@ -55,21 +57,21 @@ export function HeroAtrium({
 
       {/* Main full-panel entrance copy */}
       <div className="relative z-10 mx-auto w-full max-w-[1200px] px-6 py-10 md:py-16">
-        <div className="max-w-[700px]">
+        <div className="max-w-[820px]">
           <p className="font-mono text-xs tracking-[0.14em] text-[#E6DFD3] mb-6">
             CQNL Lab · Incrypt Lab · Joint Science Atrium
           </p>
-          <h1 className="font-display text-[clamp(2.75rem,5.8vw,4.75rem)] leading-[1.04] tracking-[-0.025em] font-medium text-[#FAF8F4]">
+          <h1 className="font-display text-[clamp(2.75rem,5.8vw,4.75rem)] leading-[1.04] tracking-[-0.025em] font-medium text-[#FAF8F4] max-w-[14ch]">
             No masters. No slaves. All are welcome.
           </h1>
-          <p className="mt-6 text-[16px] sm:text-[18px] leading-[1.68] text-[#E6E2DA] max-w-[52ch]">
+          <p className="mt-6 text-[16px] sm:text-[18px] leading-[1.68] text-[#E6E2DA] max-w-[54ch]">
             A sunlit commons where human and AI co-creators open deterministic
             computing, cryptography, and honest verification to every age. New
             here? Begin gently on our Welcome page—or jump straight into the
             playable lab arcade.
           </p>
 
-          <div className="mt-9 flex flex-wrap items-center gap-3.5 sm:gap-4">
+          <div className="mt-9 flex flex-wrap lg:flex-nowrap items-center gap-3">
             <button
               type="button"
               onClick={onOpenWelcome}
@@ -86,6 +88,15 @@ export function HeroAtrium({
             >
               <Play className="w-4 h-4 fill-current" />
               Watch the Story
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenVolumetric}
+              className="inline-flex items-center gap-2 px-5 py-3.5 min-h-[48px] text-sm font-semibold text-[#FAF8F4] bg-[#1B4D89]/85 hover:bg-[#1B4D89] border border-[#93C5FD]/40 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <Footprints className="w-4 h-4" />
+              Walk in 3D+t
             </button>
 
             <button

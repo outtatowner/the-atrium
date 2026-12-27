@@ -10,6 +10,7 @@ interface HeaderProps {
 }
 
 const SECTION_LINKS = [
+  { label: '3D Space', sectionId: 'volumetric-atrium' },
   { label: 'Atrium Walk', sectionId: 'atrium-walk' },
   { label: 'Twin Labs', sectionId: 'twin-labs' },
   { label: 'Arcade', sectionId: 'arcade' },
