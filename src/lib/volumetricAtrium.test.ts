@@ -78,11 +78,12 @@ test('5D penteract generates 32 vertices and 80 edges and projects cleanly to 3D
   assert.ok(Number.isFinite(proj.x) && Number.isFinite(proj.y) && Number.isFinite(proj.z));
 });
 
-test('all 10 HWA wall artworks and ceiling element resolve with full modal details', () => {
+test('all 10 HWA wall artworks, ceiling element, and BE-1.0.0 caretaker resolve with full modal details', () => {
   assert.equal(HWA_WALL_ARTWORKS.length, 10);
   const allIds = getAllInspectableIds();
-  assert.equal(allIds.length, 20);
+  assert.equal(allIds.length, 21);
   assert.ok(allIds.includes(OUTER_5D_CEILING_ELEMENT.id));
+  assert.ok(allIds.includes('be100-caretaker'));
 
   for (const id of allIds) {
     const el = resolveInspectableElement(id);

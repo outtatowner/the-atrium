@@ -11,6 +11,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shield,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -43,6 +44,7 @@ interface VolumetricAtriumModalProps {
   onClose: () => void;
   onInspectRoom: (dest: LabDestination) => void;
   onLaunchArcade: (game: 'signal' | 'quorum' | 'covalent' | 'untopia') => void;
+  onOpenCaretaker?: () => void;
 }
 
 const _dampTargetPos = new THREE.Vector3();
@@ -57,6 +59,7 @@ export function VolumetricAtriumModal({
   onClose,
   onInspectRoom,
   onLaunchArcade,
+  onOpenCaretaker,
 }: VolumetricAtriumModalProps) {
   const mountRef = useRef<HTMLDivElement>(null);
 
@@ -228,8 +231,13 @@ export function VolumetricAtriumModal({
       transitionRef.current.active = false;
     });
 
-    // If launched targeting a specific wing HWA pavilion, glide immediately to it
-    if (initialNodeId && initialNodeId !== 'quadbit-core') {
+    // If launched targeting a specific wing HWA pavilion or the BE-1.0.0 caretaker, frame immediately
+    if (initialNodeId === 'be100-caretaker') {
+      const cp = atriumHandle.caretaker.group.position;
+      camera.position.set(cp.x + 1.8, cp.y + 1.5, cp.z + 4.4);
+      controls.target.set(cp.x - 0.5, cp.y - 0.1, cp.z - 0.4);
+      controls.update();
+    } else if (initialNodeId && initialNodeId !== 'quadbit-core') {
       const targetNode = HWA_CONCEPT_NODES.find((n) => n.id === initialNodeId);
       if (targetNode) {
         const offsetDist = 5.8;
@@ -243,7 +251,7 @@ export function VolumetricAtriumModal({
       }
     }
 
-    // Raycaster locked to Layer 1 covering all 20 elements (9 monuments + 10 wall murals + 5D sky)
+    // Raycaster locked to Layer 1 covering all 21 elements (9 monuments + 10 wall murals + 5D sky + BE-1.0.0 caretaker)
     const raycaster = new THREE.Raycaster();
     raycaster.layers.set(1);
     const proxyMeshes = atriumHandle.hitProxies;
@@ -348,6 +356,13 @@ export function VolumetricAtriumModal({
                     look: new THREE.Vector3(0, 13.8, -2.0),
                   };
                   setActivePreset('ceiling5d');
+                } else if (resolved.kind === 'caretaker') {
+                  const cp = atriumHandle.caretaker.group.position;
+                  transitionRef.current = {
+                    active: true,
+                    pos: new THREE.Vector3(cp.x + 2.8, cp.y + 1.1, cp.z + 5.6),
+                    look: new THREE.Vector3(cp.x, cp.y - 0.35, cp.z),
+                  };
                 }
               }
             }
@@ -560,6 +575,13 @@ export function VolumetricAtriumModal({
     setDetailOpen(true);
     if (resolved.kind === 'ceiling') {
       applyPreset('ceiling5d');
+    } else if (resolved.kind === 'caretaker') {
+      setMode('orbit');
+      transitionRef.current = {
+        active: true,
+        pos: new THREE.Vector3(6.8, 4.1, 7.6),
+        look: new THREE.Vector3(3.4, 2.4, 1.8),
+      };
     } else if (resolved.kind === 'artwork') {
       const art = HWA_WALL_ARTWORKS.find((a) => a.id === resolved.id);
       if (art) {
@@ -632,7 +654,9 @@ export function VolumetricAtriumModal({
       ? 'HWA Wall Plate'
       : activeElement?.kind === 'ceiling'
         ? '5D Space Ceiling'
-        : '3D Concept Pavilion';
+        : activeElement?.kind === 'caretaker'
+          ? 'Caretaker · 4dOS'
+          : '3D Concept Pavilion';
 
   return (
     <div
@@ -692,6 +716,17 @@ export function VolumetricAtriumModal({
             <span aria-hidden="true" className="text-[#181A1F]/25">|</span>
             <span className="text-[#52565F]">H = 0</span>
           </div>
+
+          {onOpenCaretaker && (
+            <button
+              type="button"
+              onClick={onOpenCaretaker}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg bg-[#F8F6F1]/96 border border-[#C59A3F]/50 text-xs font-mono font-semibold text-[#181A1F] hover:bg-[#EFE9DA] shadow-sm cursor-pointer whitespace-nowrap"
+            >
+              <Shield className="w-3.5 h-3.5 text-[#8A6820]" />
+              BE 1.0.0
+            </button>
+          )}
 
           {/* Reading lens compact switcher */}
           <label className="sr-only" htmlFor="volumetric-lens-select">
@@ -847,6 +882,16 @@ export function VolumetricAtriumModal({
                       <Footprints className="w-3 h-3" />
                       {activeElement.kind === 'ceiling' ? 'Look Up From Floor' : 'Walk Here'}
                     </button>
+                    {activeElement.kind === 'caretaker' && onOpenCaretaker && (
+                      <button
+                        type="button"
+                        onClick={onOpenCaretaker}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#8A6820] hover:bg-[#735619] text-[11px] font-semibold text-white cursor-pointer whitespace-nowrap"
+                      >
+                        <Shield className="w-3 h-3" />
+                        Open Caretaker Console
+                      </button>
+                    )}
                     {activeElement.roomId && (
                       <button
                         type="button"
@@ -911,6 +956,16 @@ export function VolumetricAtriumModal({
                     <Footprints className="w-3 h-3" />
                     Walk Here
                   </button>
+                  {activeElement.kind === 'caretaker' && onOpenCaretaker && (
+                    <button
+                      type="button"
+                      onClick={onOpenCaretaker}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#8A6820] hover:bg-[#735619] text-[11px] font-semibold text-white cursor-pointer whitespace-nowrap"
+                    >
+                      <Shield className="w-3 h-3" />
+                      Console
+                    </button>
+                  )}
                   {activeElement.arcadeGame && (
                     <button
                       type="button"

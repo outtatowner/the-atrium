@@ -1,4 +1,4 @@
-import { Menu, X } from 'lucide-react';
+import { Menu, Shield, X } from 'lucide-react';
 import { useState } from 'react';
 
 interface HeaderProps {
@@ -7,6 +7,7 @@ interface HeaderProps {
   onOpenWelcome: () => void;
   onNavigateSection: (sectionId: string) => void;
   onOpenPassport: () => void;
+  onOpenCaretaker: () => void;
 }
 
 const SECTION_LINKS = [
@@ -23,6 +24,7 @@ export function Header({
   onOpenWelcome,
   onNavigateSection,
   onOpenPassport,
+  onOpenCaretaker,
 }: HeaderProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -67,7 +69,16 @@ export function Header({
           ))}
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenCaretaker}
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] text-xs font-mono font-semibold text-[#181A1F] bg-[#F2EFE8] border border-[#C59A3F]/55 rounded-md hover:bg-[#EAE4D7] transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B4D89]"
+          >
+            <Shield className="w-3.5 h-3.5 text-[#8A6820]" />
+            BE 1.0.0
+          </button>
+
           <button
             type="button"
             onClick={onOpenPassport}
@@ -116,6 +127,17 @@ export function Header({
               {link.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onOpenCaretaker();
+            }}
+            className="text-left py-2.5 text-sm font-mono font-semibold text-[#8A6820] border-t border-[#181A1F]/8 flex items-center gap-2 cursor-pointer"
+          >
+            <Shield className="w-4 h-4" />
+            BE &lt;&gt; 1.0.0 Caretaker
+          </button>
         </nav>
       )}
     </header>

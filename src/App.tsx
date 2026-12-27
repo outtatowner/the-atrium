@@ -18,6 +18,33 @@ import { VolumetricAtriumModal } from './components/VolumetricAtriumModal';
 import { VolumetricPreviewBand } from './components/VolumetricPreviewBand';
 import { WayfinderDesk } from './components/WayfinderDesk';
 import { WelcomePage } from './components/WelcomePage';
+import { ArrowRight, Shield } from 'lucide-react';
+import { Be100CaretakerDrawer } from './components/Be100CaretakerDrawer';
+import { Be100FloatingCaretaker } from './components/Be100FloatingCaretaker';
+import {
+  BE100_CARETAKER_ID,
+  Be100CaretakerState,
+  Be100Locale,
+  applyHitlPromotion,
+  commitCustomCaretakerFact,
+  createInitialBe100State,
+  stepCaretakerTick,
+  updateCaretakerCtx,
+} from './lib/be100Caretaker';
+import {
+  AtriumEvent,
+  CovalentCaretakerEngineState,
+  GuideTarget,
+  applyAtriumEvent,
+  applyCooNibble,
+  applyJetPulse,
+  parseCovalentEngineState,
+  runCovalentEngineSelftest,
+  setContinuumProbe,
+  setMazurPower,
+  stepCovalentEngine,
+  toggleAtomicLane,
+} from './lib/covalentCqnlEngine';
 import {
   PassportState,
   createInitialPassport,
@@ -28,6 +55,8 @@ import {
 import { CuriosityId, LAB_URLS, LabDestination, LensId } from './lib/labCatalog';
 
 const STORAGE_KEY = 'atrium_discovery_passport_v1';
+const BE100_STORAGE_KEY = 'atrium_be100_caretaker_v1';
+const BE100_ENGINE_STORAGE_KEY = 'atrium_be100_engine_v1';
 
 export default function App() {
   const [passport, setPassport] = useState<PassportState>(() => {
@@ -54,7 +83,33 @@ export default function App() {
   const [storyOpen, setStoryOpen] = useState(false);
   const [volumetricOpen, setVolumetricOpen] = useState(false);
   const [volumetricNodeId, setVolumetricNodeId] = useState<string | undefined>(undefined);
+  const [caretakerOpen, setCaretakerOpen] = useState(false);
+  const [be100State, setBe100State] = useState<Be100CaretakerState>(() => {
+    try {
+      const raw = window.localStorage.getItem(BE100_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Be100CaretakerState;
+        if (parsed && typeof parsed.tick === 'number' && parsed.holoDb && parsed.lastInfer) {
+          return parsed;
+        }
+      }
+    } catch {
+      // Fall back cleanly to fresh genesis state
+    }
+    return createInitialBe100State('EN');
+  });
+  const [engineState, setEngineState] = useState<CovalentCaretakerEngineState>(() => {
+    try {
+      return parseCovalentEngineState(window.localStorage.getItem(BE100_ENGINE_STORAGE_KEY));
+    } catch {
+      return parseCovalentEngineState(null);
+    }
+  });
   const [arcadeRevision, setArcadeRevision] = useState(0);
+
+  const recordAtriumEvent = useCallback((event: AtriumEvent) => {
+    setEngineState((prev) => applyAtriumEvent(prev, event));
+  }, []);
 
   useEffect(() => {
     try {
@@ -63,6 +118,22 @@ export default function App() {
       // Ignore storage quota or restricted context errors gracefully
     }
   }, [passport]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(BE100_STORAGE_KEY, JSON.stringify(be100State));
+    } catch {
+      // Ignore storage quota or restricted context errors gracefully
+    }
+  }, [be100State]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(BE100_ENGINE_STORAGE_KEY, JSON.stringify(engineState));
+    } catch {
+      // Ignore storage quota or restricted context errors gracefully
+    }
+  }, [engineState]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -81,6 +152,8 @@ export default function App() {
       setVolumetricOpen(true);
     } else if (params.get('story') === '1') {
       setStoryOpen(true);
+    } else if (params.get('caretaker') === '1') {
+      setCaretakerOpen(true);
     } else if (params.get('autostart') === '1') {
       setActiveView('atrium');
       window.requestAnimationFrame(() => {
@@ -91,11 +164,13 @@ export default function App() {
 
   const handleOpenWelcome = useCallback(() => {
     setActiveView('welcome');
+    recordAtriumEvent({ kind: 'view_welcome' });
     window.scrollTo({ top: 0, behavior: 'auto' });
-  }, []);
+  }, [recordAtriumEvent]);
 
   const handleNavigateSection = useCallback((sectionId: string) => {
     setActiveView('atrium');
+    recordAtriumEvent({ kind: 'navigate_section', sectionId });
     window.setTimeout(() => {
       if (sectionId === 'home') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -103,11 +178,12 @@ export default function App() {
         document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
       }
     }, 30);
-  }, []);
+  }, [recordAtriumEvent]);
 
   function handlePlayCovalent(puzzleId?: string) {
     setCovalentPuzzleId(puzzleId);
     setCovalentOpen(true);
+    recordAtriumEvent({ kind: 'open_arcade_covalent', detail: puzzleId ? `Covalent puzzle ${puzzleId}` : 'Opened Covalent Arcade' });
   }
 
   function handleCloseArcade() {
@@ -116,38 +192,114 @@ export default function App() {
     setQuorumSealOpen(false);
     setUntopiaOpen(false);
     setArcadeRevision((r) => r + 1);
+    recordAtriumEvent({ kind: 'close_arcade' });
   }
 
   function handleOpenVolumetric(nodeId?: string) {
     setVolumetricNodeId(nodeId);
     setVolumetricOpen(true);
+    recordAtriumEvent({ kind: 'open_3d', detail: nodeId ? `Entered 3D+t Hall (${nodeId})` : 'Entered 3D+t Atrium Hall' });
+  }
+
+  function handleOpenStory() {
+    setStoryOpen(true);
+    recordAtriumEvent({ kind: 'open_story' });
+  }
+
+  function handleOpenCaretaker() {
+    setCaretakerOpen(true);
+    recordAtriumEvent({ kind: 'open_caretaker' });
   }
 
   function handleLaunchFromWelcome(game: 'covalent' | 'signal' | 'quorum' | 'untopia') {
-    if (game === 'covalent') setCovalentOpen(true);
-    else if (game === 'signal') setSignalGateOpen(true);
-    else if (game === 'untopia') setUntopiaOpen(true);
-    else setQuorumSealOpen(true);
+    if (game === 'covalent') {
+      setCovalentOpen(true);
+      recordAtriumEvent({ kind: 'open_arcade_covalent' });
+    } else if (game === 'signal') {
+      setSignalGateOpen(true);
+      recordAtriumEvent({ kind: 'open_arcade_signal' });
+    } else if (game === 'untopia') {
+      setUntopiaOpen(true);
+      recordAtriumEvent({ kind: 'open_arcade_untopia' });
+    } else {
+      setQuorumSealOpen(true);
+      recordAtriumEvent({ kind: 'open_arcade_quorum' });
+    }
+  }
+
+  function handleInspectRoom(dest: LabDestination) {
+    setInspected(dest);
+    recordAtriumEvent({ kind: 'inspect_room', detail: dest.title });
   }
 
   function handleChangeLens(lens: LensId) {
     setPassport((prev) => ({ ...prev, lens }));
+    recordAtriumEvent({ kind: 'change_lens', detail: lens });
   }
 
   function handleChangeCuriosity(curiosity: CuriosityId) {
     setPassport((prev) => ({ ...prev, curiosity }));
+    recordAtriumEvent({ kind: 'change_curiosity', detail: curiosity });
   }
 
   function handleToggleSave(id: string) {
     setPassport((prev) => toggleSavedStop(prev, id));
+    recordAtriumEvent({ kind: 'save_stop', detail: `Toggled saved stop ${id}` });
   }
 
   function handleToggleVisited(id: string) {
     setPassport((prev) => toggleVisitedStop(prev, id));
+    recordAtriumEvent({ kind: 'visit_stop', detail: `Marked stop ${id}` });
   }
 
   function handleResetPassport() {
     setPassport(createInitialPassport());
+  }
+
+  function handleGuideNext(target: GuideTarget) {
+    setCaretakerOpen(false);
+    switch (target) {
+      case 'welcome':
+        handleOpenWelcome();
+        break;
+      case '3d':
+        handleOpenVolumetric(BE100_CARETAKER_ID);
+        break;
+      case 'story':
+        handleOpenStory();
+        break;
+      case 'walk':
+        handleNavigateSection('atrium-walk');
+        break;
+      case 'compass':
+        handleNavigateSection('compass');
+        break;
+      case 'twin-labs':
+        handleNavigateSection('twin-labs');
+        break;
+      case 'workbench':
+        handleNavigateSection('workbench');
+        break;
+      case 'covalent':
+        handlePlayCovalent();
+        break;
+      case 'signal':
+        handleLaunchFromWelcome('signal');
+        break;
+      case 'quorum':
+        handleLaunchFromWelcome('quorum');
+        break;
+      case 'untopia':
+        handleLaunchFromWelcome('untopia');
+        break;
+      case 'passport':
+        setPassportOpen(true);
+        recordAtriumEvent({ kind: 'open_passport' });
+        break;
+      case 'caretaker':
+        handleOpenCaretaker();
+        break;
+    }
   }
 
   return (
@@ -157,7 +309,11 @@ export default function App() {
         savedCount={passport.savedIds.length}
         onOpenWelcome={handleOpenWelcome}
         onNavigateSection={handleNavigateSection}
-        onOpenPassport={() => setPassportOpen(true)}
+        onOpenPassport={() => {
+          setPassportOpen(true);
+          recordAtriumEvent({ kind: 'open_passport' });
+        }}
+        onOpenCaretaker={handleOpenCaretaker}
       />
 
       {activeView === 'welcome' ? (
@@ -165,7 +321,7 @@ export default function App() {
           <WelcomePage
             lens={passport.lens}
             onChangeLens={handleChangeLens}
-            onOpenStory={() => setStoryOpen(true)}
+            onOpenStory={handleOpenStory}
             onEnterFullAtrium={(sectionId) =>
               handleNavigateSection(sectionId ?? 'home')
             }
@@ -176,7 +332,7 @@ export default function App() {
         <main className="flex-1">
           <HeroAtrium
             onOpenWelcome={handleOpenWelcome}
-            onOpenStory={() => setStoryOpen(true)}
+            onOpenStory={handleOpenStory}
             onOpenVolumetric={() => handleOpenVolumetric(undefined)}
             onJumpToArcade={() => handleNavigateSection('arcade')}
             onExploreAtrium={() => handleNavigateSection('atrium-walk')}
@@ -184,12 +340,12 @@ export default function App() {
 
           <VolumetricPreviewBand onOpenVolumetric={handleOpenVolumetric} />
 
-          <StoryShowcaseBand onOpenStory={() => setStoryOpen(true)} />
+          <StoryShowcaseBand onOpenStory={handleOpenStory} />
 
           <AtriumWalk
             lens={passport.lens}
             onChangeLens={handleChangeLens}
-            onInspectRoom={setInspected}
+            onInspectRoom={handleInspectRoom}
             onLaunchArcadeGame={handleLaunchFromWelcome}
           />
 
@@ -202,27 +358,71 @@ export default function App() {
             onChangeCuriosity={handleChangeCuriosity}
             onToggleSave={handleToggleSave}
             onToggleVisited={handleToggleVisited}
-            onInspect={setInspected}
+            onInspect={handleInspectRoom}
           />
 
-          <TwinLabsGallery onInspect={setInspected} />
+          <TwinLabsGallery onInspect={handleInspectRoom} />
 
           <HandsOnWorkbench />
 
           <ArcadeWing
             savesRevision={arcadeRevision}
             onPlayCovalent={handlePlayCovalent}
-            onPlaySignalGate={() => setSignalGateOpen(true)}
-            onPlayQuorumSeal={() => setQuorumSealOpen(true)}
-            onPlayUntopia={() => setUntopiaOpen(true)}
+            onPlaySignalGate={() => handleLaunchFromWelcome('signal')}
+            onPlayQuorumSeal={() => handleLaunchFromWelcome('quorum')}
+            onPlayUntopia={() => handleLaunchFromWelcome('untopia')}
           />
 
           <WayfinderDesk
             lens={passport.lens}
             savedIds={passport.savedIds}
             onToggleSave={handleToggleSave}
-            onInspect={setInspected}
+            onInspect={handleInspectRoom}
           />
+
+          {/* BE <> 1.0.0 Sovereign Kernel Caretaker Band */}
+          <section
+            id="caretaker"
+            className="py-14 md:py-16 bg-[#EFECE3]/70 hairline-t hairline-b"
+          >
+            <div className="mx-auto max-w-[1040px] px-6 flex flex-col md:flex-row md:items-center justify-between gap-8">
+              <div className="space-y-2.5 max-w-[60ch]">
+                <p className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.12em] text-[#8A6820]">
+                  <Shield className="w-3.5 h-3.5" />
+                  BE &lt;&gt; 1.0.0 · Sovereign Kernel · 4d_only
+                </p>
+                <h2 className="font-display text-[clamp(1.6rem,2.6vw,2.15rem)] font-medium leading-[1.2] text-[#181A1F]">
+                  Meet the Atrium’s deterministic caretaker
+                </h2>
+                <p className="text-sm leading-[1.65] text-[#454A54]">
+                  No black-box chatbot, no hidden cloud: inspect live Q16.16 fixed-point ticks,
+                  the 64-slot CRC32 HoloDB ring, BAN3 bounds (<span className="font-mono">±0x7000</span>),
+                  and the Proof Sieve blocking <span className="font-mono">ACT_5: BRUTE_HAMMER_ON_KOTEK</span>{' '}
+                  in English, Polish, Nepali, or CQNL.
+                </p>
+                <p className="font-mono text-[11px] text-[#52565F] tabular-nums">
+                  tick #{be100State.tick} · CCI {be100State.metrics.cci}/1000 · PAR={be100State.metrics.par} · Time-Liquid ({be100State.regime}) · H = 0
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleOpenCaretaker}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-md bg-[#181A1F] hover:bg-[#2C303A] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Open Caretaker Console
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenVolumetric(BE100_CARETAKER_ID)}
+                  className="px-4 py-2.5 min-h-[42px] rounded-md border border-[#181A1F]/20 bg-white hover:bg-[#F8F6F1] text-[#181A1F] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Meet in 3D Hall
+                </button>
+              </div>
+            </div>
+          </section>
 
           {/* Charter / Equal Footing Statement */}
           <section className="py-16 md:py-20">
@@ -374,8 +574,90 @@ export default function App() {
         initialNodeId={volumetricNodeId}
         onChangeLens={handleChangeLens}
         onClose={() => setVolumetricOpen(false)}
-        onInspectRoom={setInspected}
+        onInspectRoom={handleInspectRoom}
         onLaunchArcade={handleLaunchFromWelcome}
+        onOpenCaretaker={handleOpenCaretaker}
+      />
+
+      <Be100CaretakerDrawer
+        open={caretakerOpen}
+        lens={passport.lens}
+        state={be100State}
+        engineState={engineState}
+        onClose={() => setCaretakerOpen(false)}
+        onChangeLocale={(locale: Be100Locale) =>
+          setBe100State((prev) => ({
+            ...prev,
+            locale,
+            lastEvent: `Polyglot ROM switched to ${locale}`,
+          }))
+        }
+        onStepTick={() => {
+          setBe100State((prev) => stepCaretakerTick(prev));
+          setEngineState((prev) => stepCovalentEngine(prev, 1));
+        }}
+        onReset={() => {
+          setBe100State((prev) => createInitialBe100State(prev.locale));
+          setEngineState(parseCovalentEngineState(null));
+        }}
+        onPromoteAction={(actionId) =>
+          setBe100State((prev) => applyHitlPromotion(prev, actionId, 0))
+        }
+        onUpdateCtx={(index, valueCenti) =>
+          setBe100State((prev) => updateCaretakerCtx(prev, index, valueCenti))
+        }
+        onCommitFact={(axis, rawCenti, note) =>
+          setBe100State((prev) => commitCustomCaretakerFact(prev, axis, rawCenti, note))
+        }
+        onNavigateAtrium={(target) => {
+          setCaretakerOpen(false);
+          if (target === '3d') {
+            handleOpenVolumetric(BE100_CARETAKER_ID);
+          } else if (target === 'welcome') {
+            handleOpenWelcome();
+          } else if (target === 'walk') {
+            handleNavigateSection('atrium-walk');
+          } else if (target === 'arcade') {
+            handleNavigateSection('arcade');
+          }
+        }}
+        onGuideNext={handleGuideNext}
+        onStepEngine={(steps) => setEngineState((prev) => stepCovalentEngine(prev, steps))}
+        onSetMazurPower={(power) => setEngineState((prev) => setMazurPower(prev, power))}
+        onToggleLane={(lane) => setEngineState((prev) => toggleAtomicLane(prev, lane))}
+        onPulseJet={() => setEngineState((prev) => applyJetPulse(prev))}
+        onDispatchCoo={(nibble) => setEngineState((prev) => applyCooNibble(prev, nibble))}
+        onSetContinuumProbe={(nQ16) => setEngineState((prev) => setContinuumProbe(prev, nQ16))}
+        onRunSelftest={() =>
+          setEngineState((prev) => {
+            const report = runCovalentEngineSelftest();
+            return {
+              ...prev,
+              lastSelftest: report,
+              lastEventLabel: `Self-test: ${report.passed}/${report.total} passed (${report.failures} failures)`,
+            };
+          })
+        }
+      />
+
+      <Be100FloatingCaretaker
+        visible={
+          !volumetricOpen &&
+          !storyOpen &&
+          !covalentOpen &&
+          !signalGateOpen &&
+          !quorumSealOpen &&
+          !untopiaOpen &&
+          !caretakerOpen &&
+          !passportOpen &&
+          !inspected
+        }
+        lens={passport.lens}
+        engineState={engineState}
+        onGuideNext={handleGuideNext}
+        onStepEngine={() => setEngineState((prev) => stepCovalentEngine(prev, 1))}
+        onToggleSpeech={() => recordAtriumEvent({ kind: 'toggle_speech' })}
+        onOpenConsole={handleOpenCaretaker}
       />
     </div>
   );

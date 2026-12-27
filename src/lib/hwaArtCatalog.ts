@@ -1,4 +1,5 @@
 import { HWA_CONCEPT_NODES, HwaWing, Vec3 } from './volumetricAtrium';
+import { BE100_CARETAKER_ELEMENT } from './be100Caretaker';
 import type { LabId, LensId } from './labCatalog';
 
 export interface Vec5 {
@@ -73,7 +74,7 @@ export interface MonumentDetailSupplement {
   labNote: string;
 }
 
-export type InspectableKind = 'monument' | 'artwork' | 'ceiling';
+export type InspectableKind = 'monument' | 'artwork' | 'ceiling' | 'caretaker';
 
 export interface InspectableElement {
   id: string;
@@ -784,6 +785,7 @@ export const HWA_MONUMENT_DETAILS: Record<string, MonumentDetailSupplement> = {
 export function resolveInspectableElement(id: string | null): InspectableElement | null {
   if (!id) return null;
   if (id === OUTER_5D_CEILING_ELEMENT.id) return OUTER_5D_CEILING_ELEMENT;
+  if (id === BE100_CARETAKER_ELEMENT.id) return BE100_CARETAKER_ELEMENT;
 
   const art = HWA_WALL_ARTWORKS.find((a) => a.id === id);
   if (art) {
@@ -853,5 +855,6 @@ export function getAllInspectableIds(): string[] {
     ...HWA_CONCEPT_NODES.map((n) => n.id),
     ...HWA_WALL_ARTWORKS.map((a) => a.id),
     OUTER_5D_CEILING_ELEMENT.id,
+    BE100_CARETAKER_ELEMENT.id,
   ];
 }

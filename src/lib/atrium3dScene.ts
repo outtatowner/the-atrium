@@ -22,6 +22,7 @@ import {
   createSpace5DDomeTexture,
   createStarGlowTexture,
 } from './atrium5dTextures';
+import { BE100_CARETAKER_ID } from './be100Caretaker';
 
 // Pre-allocated zero-GC scratch math objects
 const _vA = new THREE.Vector3();
@@ -93,11 +94,24 @@ export interface Penteract5DRuntime {
   starPoints: THREE.Points;
 }
 
+export interface Be100CaretakerRuntime {
+  group: THREE.Group;
+  core: THREE.Mesh;
+  ringA: THREE.Mesh;
+  ringB: THREE.Mesh;
+  crown: THREE.Mesh;
+  floorMarker: THREE.Mesh;
+  beaconMat: THREE.MeshStandardMaterial;
+  labelSprite: THREE.Sprite;
+  hitProxy: THREE.Mesh;
+}
+
 export interface AtriumSceneHandle {
   monuments: MonumentRuntime[];
   artworks: ArtworkRuntime[];
   tesseract: TesseractRuntime;
   penteract5D: Penteract5DRuntime;
+  caretaker: Be100CaretakerRuntime;
   hitProxies: THREE.Object3D[];
   elementAnchors: Map<string, THREE.Vector3>;
   packets: ConduitPacket[];
@@ -1219,6 +1233,135 @@ function buildPenteract5DCeiling(
   };
 }
 
+function buildBe100CaretakerEntity(
+  scene: THREE.Scene,
+  materials: {
+    brass: THREE.MeshPhysicalMaterial;
+    cobalt: THREE.MeshStandardMaterial;
+    veridian: THREE.MeshStandardMaterial;
+  }
+): Be100CaretakerRuntime {
+  const group = new THREE.Group();
+  group.name = 'be100-caretaker';
+
+  // Obsidian faceted core (Sovereign Kernel body)
+  const coreMat = new THREE.MeshPhysicalMaterial({
+    color: 0x1a202c,
+    metalness: 0.45,
+    roughness: 0.28,
+    clearcoat: 0.55,
+  });
+  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), coreMat);
+  group.add(core);
+
+  // Subtle brass equatorial collar
+  const collar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.5, 0.032, 10, 28),
+    materials.brass
+  );
+  collar.rotation.x = Math.PI / 2;
+  group.add(collar);
+
+  // Glowing honest-status beacon inside top crown (BAN3 warm brass / cobalt)
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: 0xe7b963,
+    emissive: 0xc59a3f,
+    emissiveIntensity: 0.72,
+    roughness: 0.2,
+    metalness: 0.3,
+  });
+  const crown = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.028, 10, 24), beaconMat);
+  crown.position.y = 0.74;
+  crown.rotation.x = Math.PI / 2;
+  group.add(crown);
+
+  // Orthogonal astrolabe gimbal rings (CQNL cobalt + Incrypt veridian nodes)
+  const ringA = new THREE.Mesh(
+    new THREE.TorusGeometry(0.84, 0.032, 10, 42),
+    materials.brass
+  );
+  const cqnlOrb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), new THREE.MeshStandardMaterial({
+    color: 0x3b82f6,
+    emissive: 0x1b4d89,
+    emissiveIntensity: 0.9,
+    roughness: 0.25,
+  }));
+  cqnlOrb.position.set(0.84, 0, 0);
+  ringA.add(cqnlOrb);
+  const cqnlOrb2 = cqnlOrb.clone();
+  cqnlOrb2.position.set(-0.84, 0, 0);
+  ringA.add(cqnlOrb2);
+  group.add(ringA);
+
+  const ringB = new THREE.Mesh(
+    new THREE.TorusGeometry(1.02, 0.026, 10, 48),
+    materials.brass
+  );
+  const incOrb = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), new THREE.MeshStandardMaterial({
+    color: 0x34d399,
+    emissive: 0x1b6b56,
+    emissiveIntensity: 0.9,
+    roughness: 0.25,
+  }));
+  incOrb.position.set(0, 1.02, 0);
+  ringB.add(incOrb);
+  const incOrb2 = incOrb.clone();
+  incOrb2.position.set(0, -1.02, 0);
+  ringB.add(incOrb2);
+  group.add(ringB);
+
+  // Lower plumb pin pointing gently toward floor marker
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.42, 6), materials.brass);
+  pin.rotation.x = Math.PI;
+  pin.position.y = -0.66;
+  group.add(pin);
+
+  // Plaque floating cleanly above the astrolabe
+  const labelSprite = createPlaqueSprite('CARETAKER · 4dOS', 'BE <> 1.0.0', '#C59A3F');
+  labelSprite.position.set(0, 1.48, 0);
+  labelSprite.scale.set(1.75, 0.44, 1);
+  group.add(labelSprite);
+
+  // Generous invisible Layer 1 hit proxy for effortless clicking
+  const hitProxy = new THREE.Mesh(
+    new THREE.SphereGeometry(1.38, 12, 10),
+    new THREE.MeshBasicMaterial({ visible: false })
+  );
+  hitProxy.layers.set(1);
+  hitProxy.userData.hwaNodeId = BE100_CARETAKER_ID;
+  group.add(hitProxy);
+
+  // Ground shadow-ring projection gliding directly beneath the caretaker
+  const floorMarker = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.54, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0xc59a3f,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  floorMarker.rotation.x = -Math.PI / 2;
+  floorMarker.position.set(5.4, 0.035, 1.8);
+  scene.add(floorMarker);
+
+  group.position.set(5.4, 2.9, 1.8);
+  scene.add(group);
+
+  return {
+    group,
+    core,
+    ringA,
+    ringB,
+    crown,
+    floorMarker,
+    beaconMat,
+    labelSprite,
+    hitProxy,
+  };
+}
+
 export function buildVolumetricAtriumScene(
   scene: THREE.Scene,
   maxAnisotropy: number,
@@ -1276,11 +1419,14 @@ export function buildVolumetricAtriumScene(
     materials
   );
 
+  const caretaker = buildBe100CaretakerEntity(scene, materials);
+
   const monuments: MonumentRuntime[] = [];
   let tesseract!: TesseractRuntime;
-  const hitProxies: THREE.Object3D[] = [penteract5D.hitProxy];
+  const hitProxies: THREE.Object3D[] = [penteract5D.hitProxy, caretaker.hitProxy];
   const elementAnchors = new Map<string, THREE.Vector3>();
   elementAnchors.set(OUTER_5D_CEILING_ELEMENT.id, new THREE.Vector3(0, 17.6, -2.0));
+  elementAnchors.set(BE100_CARETAKER_ID, caretaker.group.position.clone());
 
   for (const node of HWA_CONCEPT_NODES) {
     const built = buildMonument(node, shadowTex, isSoftwareGl, materials);
@@ -1573,6 +1719,31 @@ export function buildVolumetricAtriumScene(
       isCeilingActive ? 0.8 : 0.7,
       1
     );
+
+    // 7. Gentle autonomous patrol of BE <> 1.0.0 Caretaker around the core
+    const patrolAngle = elapsed * 0.22 + 0.35;
+    const cx = Math.cos(patrolAngle) * 5.6;
+    const cz = Math.sin(patrolAngle) * 4.4 + 0.8;
+    const cy = 2.95 + Math.sin(elapsed * 1.1) * 0.16;
+    caretaker.group.position.set(cx, cy, cz);
+    caretaker.floorMarker.position.set(cx, 0.035, cz);
+    caretaker.core.rotation.y = elapsed * 0.55;
+    caretaker.core.rotation.x = Math.sin(elapsed * 0.4) * 0.22;
+    caretaker.ringA.rotation.x = elapsed * 0.5 + slice.t * 0.2;
+    caretaker.ringA.rotation.y = elapsed * 0.32;
+    caretaker.ringB.rotation.z = -elapsed * 0.42;
+    caretaker.ringB.rotation.y = -elapsed * 0.28 + slice.t * 0.15;
+    const caretakerActive = activeId === BE100_CARETAKER_ID;
+    const ban3OrPause = slice.ban3Clamped || slice.quorumHonest < 3;
+    caretaker.beaconMat.color.setHex(ban3OrPause ? 0xf59e0b : 0xe7b963);
+    caretaker.beaconMat.emissive.setHex(ban3OrPause ? 0xb45309 : 0xc59a3f);
+    caretaker.beaconMat.emissiveIntensity = caretakerActive ? 1.45 : ban3OrPause ? 1.15 : 0.72;
+    caretaker.labelSprite.scale.set(
+      caretakerActive ? 1.72 : 1.42,
+      caretakerActive ? 0.43 : 0.36,
+      1
+    );
+    elementAnchors.get(BE100_CARETAKER_ID)?.set(cx, cy, cz);
   }
 
   function dispose() {
@@ -1606,6 +1777,7 @@ export function buildVolumetricAtriumScene(
     artworks,
     tesseract,
     penteract5D,
+    caretaker,
     hitProxies,
     elementAnchors,
     packets,
