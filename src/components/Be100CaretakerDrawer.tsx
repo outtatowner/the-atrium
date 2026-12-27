@@ -4,6 +4,7 @@ import {
   Compass,
   Cpu,
   Database,
+  MessageSquare,
   Play,
   RotateCcw,
   Shield,
@@ -14,6 +15,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import type { BeChatMessage } from '../lib/beChat';
+import { BeWayfinderChatPanel } from './BeWayfinderChatPanel';
 import {
   BAN3_LIMIT,
   BE100_CODENAME,
@@ -66,15 +69,24 @@ import {
   quadbitGet,
   recommendNextAtriumStop,
 } from '../lib/covalentCqnlEngine';
-import type { LensId } from '../lib/labCatalog';
+import type { LabDestination, LensId } from '../lib/labCatalog';
 
-type TabId = 'overview' | 'engine' | 'interposer' | 'holodb' | 'charter';
+export type CaretakerTabId = 'chat' | 'overview' | 'engine' | 'interposer' | 'holodb' | 'charter';
 
 interface Be100CaretakerDrawerProps {
   open: boolean;
+  requestedTab?: CaretakerTabId;
   lens: LensId;
+  savedIds: string[];
   state: Be100CaretakerState;
   engineState: CovalentCaretakerEngineState;
+  chatMessages: BeChatMessage[];
+  chatLoading: boolean;
+  chatError: string | null;
+  onSendChat: (text: string) => void;
+  onClearChat: () => void;
+  onToggleSave: (destinationId: string) => void;
+  onInspect: (destination: LabDestination) => void;
   onClose: () => void;
   onChangeLocale: (locale: Be100Locale) => void;
   onStepTick: () => void;
@@ -95,7 +107,8 @@ interface Be100CaretakerDrawerProps {
 
 const LOCALES: Be100Locale[] = ['EN', 'PL', 'NP', 'CQNL'];
 
-const TABS: { id: TabId; label: string; icon: typeof Shield }[] = [
+const TABS: { id: CaretakerTabId; label: string; icon: typeof Shield }[] = [
+  { id: 'chat', label: 'Chat', icon: MessageSquare },
   { id: 'overview', label: 'Caretaker', icon: Shield },
   { id: 'engine', label: 'Engine', icon: Cpu },
   { id: 'interposer', label: 'Interposer', icon: Sliders },
@@ -120,9 +133,18 @@ const SOURCE_MODULES = [
 
 export function Be100CaretakerDrawer({
   open,
+  requestedTab,
   lens,
+  savedIds,
   state,
   engineState,
+  chatMessages,
+  chatLoading,
+  chatError,
+  onSendChat,
+  onClearChat,
+  onToggleSave,
+  onInspect,
   onClose,
   onChangeLocale,
   onStepTick,
@@ -140,11 +162,17 @@ export function Be100CaretakerDrawer({
   onSetContinuumProbe,
   onRunSelftest,
 }: Be100CaretakerDrawerProps) {
-  const [tab, setTab] = useState<TabId>('overview');
+  const [tab, setTab] = useState<CaretakerTabId>(requestedTab ?? 'chat');
   const [customAxis, setCustomAxis] = useState<number>(3);
   const [customCenti, setCustomCenti] = useState<number>(120);
   const [customNote, setCustomNote] = useState<string>('Visitor overshoot test');
   const [lookupAxis, setLookupAxis] = useState<number>(0);
+
+  useEffect(() => {
+    if (open && requestedTab) {
+      setTab(requestedTab);
+    }
+  }, [open, requestedTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -274,10 +302,30 @@ export function Be100CaretakerDrawer({
 
         {/* Last event bar */}
         <div className="px-6 py-2 bg-[#ECE8DE] border-b border-[#181A1F]/10 text-[11px] font-mono text-[#333842] truncate shrink-0">
-          {tab === 'engine' ? engineState.lastEventLabel : state.lastEvent}
+          {tab === 'engine' || tab === 'chat' ? engineState.lastEventLabel : state.lastEvent}
         </div>
 
-        {/* Scrollable body */}
+        {/* Body */}
+        {tab === 'chat' ? (
+          <div className="flex-1 min-h-0 flex flex-col">
+            <BeWayfinderChatPanel
+              messages={chatMessages}
+              loading={chatLoading}
+              error={chatError}
+              lens={lens}
+              savedIds={savedIds}
+              variant="drawer"
+              onSend={onSendChat}
+              onClear={onClearChat}
+              onToggleSave={onToggleSave}
+              onInspect={(dest) => {
+                onClose();
+                onInspect(dest);
+              }}
+              onGuideAction={onGuideNext}
+            />
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
           {tab === 'overview' && (
             <>
@@ -1041,6 +1089,7 @@ export function Be100CaretakerDrawer({
             </>
           )}
         </div>
+        )}
       </div>
     </div>
   );

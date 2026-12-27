@@ -88,6 +88,8 @@ async function startServer() {
     const rawQuestion = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
     const rawLens = typeof req.body?.lens === 'string' ? req.body.lens : 'student';
     const lens: LensId = VALID_LENSES.has(rawLens as LensId) ? (rawLens as LensId) : 'student';
+    const rawLocale = typeof req.body?.locale === 'string' ? req.body.locale.toUpperCase() : 'EN';
+    const locale = ['EN', 'PL', 'NP', 'CQNL'].includes(rawLocale) ? rawLocale : 'EN';
 
     if (!rawQuestion) {
       res.status(400).json({ error: 'Please share a question, curiosity, or what you would like to explore.' });
@@ -99,30 +101,81 @@ async function startServer() {
       return;
     }
 
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+    const historyLines = rawHistory
+      .slice(-6)
+      .filter(
+        (h: unknown): h is { role: string; text: string } =>
+          typeof h === 'object' &&
+          h !== null &&
+          'role' in h &&
+          'text' in h &&
+          typeof (h as { text: unknown }).text === 'string'
+      )
+      .map(
+        (h: { role: string; text: string }) =>
+          `${h.role === 'user' ? 'Visitor' : 'BE <>'}: ${h.text.trim().slice(0, 360)}`
+      );
+
+    const rawCtx = req.body?.beContext && typeof req.body.beContext === 'object' ? req.body.beContext : null;
+    const ctxSummary = rawCtx
+      ? [
+          `Active Atrium zone: ${String(rawCtx.zone ?? 'Atrium Lobby').slice(0, 60)}`,
+          `Visited zones: ${Number(rawCtx.visitedZones ?? 0)}/${Number(rawCtx.totalZones ?? 12)}`,
+          `Kernel tick: #${Number(rawCtx.tick ?? 0)} (seq #${Number(rawCtx.seq ?? 0)})`,
+          `Mazur pipeline: ${String(rawCtx.mazurMode ?? 'WORK')}`,
+          `Time-Liquid regime: ${String(rawCtx.regime ?? '1')}`,
+          `CCI: ${Number(rawCtx.cci ?? 970)}/1000 | PAR: ${Number(rawCtx.par ?? 1)} | XQR: ${Number(rawCtx.xqr ?? 990)}/1000`,
+          `Atomic (0|1|U) folds: OR=${String(rawCtx.foldOr ?? '0')} AND=${String(rawCtx.foldAnd ?? '0')}`,
+          `Masked unsafe actions: ${Number(rawCtx.maskedCount ?? 1)} (active: ${String(rawCtx.activeAction ?? 'ACT_0')})`,
+          `Saved Passport stops: ${Number(rawCtx.savedCount ?? 0)}`,
+          `Last event: ${String(rawCtx.lastEvent ?? 'Ready').slice(0, 100)}`,
+        ].join(' · ')
+      : 'No live kernel telemetry attached.';
+
     const lensObj = LENS_OPTIONS.find((l) => l.id === lens)!;
 
     if (!process.env.GEMINI_API_KEY) {
-      res.status(503).json({
-        error:
-          'The live Atrium Wayfinder needs a Gemini API key configured in Settings > Secrets. Meanwhile, the interactive Discovery Compass above works fully offline right now.',
+      res.json({
+        source: 'be_kernel_local',
+        fallbackReason: 'missing_api_key',
+        lens,
+        locale,
       });
       return;
     }
 
+    const localeInstruction =
+      locale === 'PL'
+        ? 'Reply naturally in Polish (keeping code identifiers like Q16.16, BAN3, self_certified = 0 in plain ASCII).'
+        : locale === 'NP'
+        ? 'Reply naturally in Nepali (keeping code identifiers like Q16.16, BAN3, self_certified = 0 in plain ASCII).'
+        : locale === 'CQNL'
+        ? 'Reply in crisp, clear English paired with compact CQNL state notation (e.g., BAN3, Q16.16, H = 0, (0|1|U)).'
+        : 'Reply in warm, plain, accessible English.';
+
     const systemInstruction = [
-      'You are the Atrium Wayfinder — the welcoming host of the joint lobby for two companion open-science labs: CQNL Lab (cqnl-lab.ai.studio) and Incrypt Lab (incrypt-lab.ai.studio).',
-      'Core ethic: No masters. No slaves. All are welcome — human and AI as co-creators, honoring curiosity at every age, knowledge level, and background.',
+      'You are BE <> 1.0.0 linked with the Atrium Wayfinder — the unified conversational caretaker and guide for The Atrium, the joint lobby for CQNL Lab (cqnl-lab.ai.studio) and Incrypt Lab (incrypt-lab.ai.studio).',
+      'Core ethic: No masters. No slaves. All are welcome — human and AI as equal co-creators, honoring curiosity at every age, calling, and background.',
       `Current visitor lens: ${lensObj.label} (${lensObj.audience}). Tone: ${lensObj.toneSummary}`,
-      'Only recommend destinations using EXACT destinationId values from the catalog below. Recommend 2 to 3 stops (try to span both labs when relevant).',
-      'Stay scrupulously honest about invariants: self_certified = 0, H = 0 (Gate V Lean and Gate A sky130 are NOT_RUN), datum != factum, educational host simulations — not physical quantum hardware or Lean proof output.',
+      localeInstruction,
+      `Live BE <> 1.0.0 kernel snapshot: ${ctxSummary}`,
+      'Reference this live kernel snapshot naturally when helpful (e.g., if the visitor asks about status, ticks, zones, or honesty gates), without reciting raw telemetry on unrelated questions.',
+      'Only recommend destinations using EXACT destinationId values from the catalog below. Recommend 1 to 3 stops (try to span both labs when relevant).',
+      'Stay scrupulously honest about invariants: self_certified = 0, H = 0 (Gate V Lean and Gate A sky130 are NOT_RUN / atomic state U), datum != factum, educational host simulations — not physical quantum hardware or Lean proof output.',
       'Never invent URLs, fake scores, or unverified features. Keep sentences warm, crisp, and human.',
       `CATALOG:\n${JSON.stringify(catalogBrief)}`,
     ].join('\n');
 
+    const promptInput =
+      historyLines.length > 0
+        ? `RECENT CONVERSATION:\n${historyLines.join('\n')}\n\nNEW VISITOR MESSAGE:\n${rawQuestion}`
+        : rawQuestion;
+
     try {
       const interaction = await ai.interactions.create({
         model: 'gemini-helium',
-        input: rawQuestion,
+        input: promptInput,
         system_instruction: systemInstruction,
         generation_config: { thinking_level: 'low' },
         response_format: {
@@ -135,7 +188,12 @@ async function startServer() {
 
       const rawJson = interaction.output_text?.trim();
       if (!rawJson) {
-        res.status(502).json({ error: 'The Wayfinder returned an empty reply. Please try asking again.' });
+        res.json({
+          source: 'be_kernel_local',
+          fallbackReason: 'empty_reply',
+          lens,
+          locale,
+        });
         return;
       }
 
@@ -150,27 +208,16 @@ async function startServer() {
         recommendedStops: verifiedStops,
         followUpQuestion: String(parsed.followUpQuestion || ''),
         lens,
+        locale,
+        source: 'wayfinder_live',
       });
-    } catch (err: unknown) {
-      const status =
-        typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status: unknown }).status === 'number'
-          ? (err as { status: number }).status
-          : 500;
-      const message =
-        err instanceof Error ? err.message : 'Unable to reach the Atrium Wayfinder right now.';
-      if (status === 403 || message.includes('API_KEY_INVALID') || status === 400) {
-        res.status(502).json({
-          error: 'Could not verify the Gemini API key in Settings > Secrets. Please check it or use the local Discovery Compass above.',
-        });
-        return;
-      }
-      if (status === 429 || message.includes('RESOURCE_EXHAUSTED')) {
-        res.status(429).json({
-          error: 'The Wayfinder is temporarily at its usage limit. Please try again shortly or explore with the local Discovery Compass.',
-        });
-        return;
-      }
-      res.status(502).json({ error: `The Wayfinder ran into an issue: ${message}` });
+    } catch {
+      res.json({
+        source: 'be_kernel_local',
+        fallbackReason: 'upstream_unavailable',
+        lens,
+        locale,
+      });
     }
   });
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArcadeWing } from './components/ArcadeWing';
 import { AtriumWalk } from './components/AtriumWalk';
 import { CovalentArcadeModal } from './components/arcade/CovalentArcadeModal';
@@ -20,8 +20,20 @@ import { WayfinderDesk } from './components/WayfinderDesk';
 import { WelcomePage } from './components/WelcomePage';
 import { WhyCounterpointSection } from './components/WhyCounterpointSection';
 import { ArrowRight, Shield } from 'lucide-react';
-import { Be100CaretakerDrawer } from './components/Be100CaretakerDrawer';
+import { Be100CaretakerDrawer, CaretakerTabId } from './components/Be100CaretakerDrawer';
 import { Be100FloatingCaretaker } from './components/Be100FloatingCaretaker';
+import {
+  BeChatMessage,
+  BeChatStop,
+  appendChatMessage,
+  buildBeChatStamp,
+  buildBeWayfinderContext,
+  buildLocalBeFallbackReply,
+  createInitialBeChatMessages,
+  extractSuggestedAction,
+  parseBeChatMessages,
+  toWayfinderHistory,
+} from './lib/beChat';
 import {
   BE100_CARETAKER_ID,
   Be100CaretakerState,
@@ -58,6 +70,7 @@ import { CuriosityId, LAB_URLS, LabDestination, LensId } from './lib/labCatalog'
 const STORAGE_KEY = 'atrium_discovery_passport_v1';
 const BE100_STORAGE_KEY = 'atrium_be100_caretaker_v1';
 const BE100_ENGINE_STORAGE_KEY = 'atrium_be100_engine_v1';
+const BE100_CHAT_STORAGE_KEY = 'atrium_be100_chat_v1';
 
 export default function App() {
   const [passport, setPassport] = useState<PassportState>(() => {
@@ -85,6 +98,7 @@ export default function App() {
   const [volumetricOpen, setVolumetricOpen] = useState(false);
   const [volumetricNodeId, setVolumetricNodeId] = useState<string | undefined>(undefined);
   const [caretakerOpen, setCaretakerOpen] = useState(false);
+  const [caretakerTab, setCaretakerTab] = useState<CaretakerTabId>('chat');
   const [be100State, setBe100State] = useState<Be100CaretakerState>(() => {
     try {
       const raw = window.localStorage.getItem(BE100_STORAGE_KEY);
@@ -106,7 +120,29 @@ export default function App() {
       return parseCovalentEngineState(null);
     }
   });
+  const [chatMessages, setChatMessages] = useState<BeChatMessage[]>(() => {
+    try {
+      return parseBeChatMessages(
+        window.localStorage.getItem(BE100_CHAT_STORAGE_KEY),
+        passport.lens,
+        be100State.locale
+      );
+    } catch {
+      return createInitialBeChatMessages(passport.lens, be100State.locale);
+    }
+  });
+  const [chatLoading, setChatLoading] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const [arcadeRevision, setArcadeRevision] = useState(0);
+
+  const be100Ref = useRef(be100State);
+  const engineRef = useRef(engineState);
+  const passportRef = useRef(passport);
+  const chatRef = useRef(chatMessages);
+  be100Ref.current = be100State;
+  engineRef.current = engineState;
+  passportRef.current = passport;
+  chatRef.current = chatMessages;
 
   const recordAtriumEvent = useCallback((event: AtriumEvent) => {
     setEngineState((prev) => applyAtriumEvent(prev, event));
@@ -135,6 +171,14 @@ export default function App() {
       // Ignore storage quota or restricted context errors gracefully
     }
   }, [engineState]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(BE100_CHAT_STORAGE_KEY, JSON.stringify(chatMessages));
+    } catch {
+      // Ignore storage quota or restricted context errors gracefully
+    }
+  }, [chatMessages]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -207,10 +251,134 @@ export default function App() {
     recordAtriumEvent({ kind: 'open_story' });
   }
 
-  function handleOpenCaretaker() {
+  function handleOpenCaretaker(tab: CaretakerTabId = 'chat') {
+    setCaretakerTab(tab);
     setCaretakerOpen(true);
-    recordAtriumEvent({ kind: 'open_caretaker' });
+    recordAtriumEvent({ kind: 'open_caretaker', detail: `Opened BE <> (${tab})` });
   }
+
+  const handleChangeLocale = useCallback((locale: Be100Locale) => {
+    setBe100State((prev) => ({
+      ...prev,
+      locale,
+      lastEvent: `Polyglot ROM switched to ${locale}`,
+    }));
+  }, []);
+
+  const handleClearChat = useCallback(() => {
+    setChatError(null);
+    setChatMessages(
+      createInitialBeChatMessages(passportRef.current.lens, be100Ref.current.locale)
+    );
+  }, []);
+
+  const sendBeChatMessage = useCallback(
+    async (rawText: string) => {
+      const trimmed = rawText.trim();
+      if (!trimmed) {
+        setChatError('Type a short message to begin chatting with BE <>.');
+        return;
+      }
+
+      const curBe = be100Ref.current;
+      const curEng = engineRef.current;
+      const curPassport = passportRef.current;
+      const priorMessages = chatRef.current;
+
+      const userMsg: BeChatMessage = {
+        id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        role: 'user',
+        text: trimmed,
+        lens: curPassport.lens,
+        locale: curBe.locale,
+        timestamp: new Date().toISOString(),
+      };
+
+      setChatError(null);
+      setChatMessages((prev) => appendChatMessage(prev, userMsg));
+      setChatLoading(true);
+
+      // Step deterministic BE <> tick & Wayfinder event lane so kernel state reflects conversation
+      const nextBe = stepCaretakerTick(curBe);
+      const nextEng = applyAtriumEvent(curEng, {
+        kind: 'wayfinder_query',
+        detail: trimmed.slice(0, 64),
+      });
+      setBe100State(nextBe);
+      setEngineState(nextEng);
+
+      try {
+        const response = await fetch('/api/guide', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: trimmed,
+            lens: curPassport.lens,
+            locale: curBe.locale,
+            history: toWayfinderHistory(priorMessages, 6),
+            beContext: buildBeWayfinderContext(nextBe, nextEng, curPassport.savedIds),
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          const fallback = buildLocalBeFallbackReply(
+            trimmed,
+            curPassport.lens,
+            nextBe,
+            nextEng,
+            curPassport.savedIds
+          );
+          setChatMessages((prev) => appendChatMessage(prev, fallback));
+          return;
+        }
+
+        if (data?.source === 'wayfinder_live' && typeof data?.answer === 'string') {
+          const stops: BeChatStop[] = Array.isArray(data.recommendedStops)
+            ? data.recommendedStops
+            : [];
+          const beMsg: BeChatMessage = {
+            id: `be-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            role: 'be',
+            greeting: typeof data.greeting === 'string' ? data.greeting : undefined,
+            text: data.answer,
+            recommendedStops: stops,
+            followUpQuestion:
+              typeof data.followUpQuestion === 'string' ? data.followUpQuestion : undefined,
+            suggestedAction: extractSuggestedAction(trimmed, stops, nextEng, curPassport.lens),
+            source: 'wayfinder_live',
+            stamp: buildBeChatStamp(nextBe, nextEng),
+            lens: curPassport.lens,
+            locale: curBe.locale,
+            timestamp: new Date().toISOString(),
+          };
+          setChatMessages((prev) => appendChatMessage(prev, beMsg));
+          return;
+        }
+
+        const fallback = buildLocalBeFallbackReply(
+          trimmed,
+          curPassport.lens,
+          nextBe,
+          nextEng,
+          curPassport.savedIds
+        );
+        setChatMessages((prev) => appendChatMessage(prev, fallback));
+      } catch {
+        const fallback = buildLocalBeFallbackReply(
+          trimmed,
+          curPassport.lens,
+          nextBe,
+          nextEng,
+          curPassport.savedIds
+        );
+        setChatMessages((prev) => appendChatMessage(prev, fallback));
+      } finally {
+        setChatLoading(false);
+      }
+    },
+    []
+  );
 
   function handleLaunchFromWelcome(game: 'covalent' | 'signal' | 'quorum' | 'untopia') {
     if (game === 'covalent') {
@@ -314,7 +482,7 @@ export default function App() {
           setPassportOpen(true);
           recordAtriumEvent({ kind: 'open_passport' });
         }}
-        onOpenCaretaker={handleOpenCaretaker}
+        onOpenCaretaker={() => handleOpenCaretaker('chat')}
       />
 
       {activeView === 'welcome' ? (
@@ -377,8 +545,18 @@ export default function App() {
           <WayfinderDesk
             lens={passport.lens}
             savedIds={passport.savedIds}
+            beState={be100State}
+            engineState={engineState}
+            messages={chatMessages}
+            loading={chatLoading}
+            error={chatError}
+            onSendMessage={(text) => void sendBeChatMessage(text)}
+            onClearChat={handleClearChat}
+            onChangeLocale={handleChangeLocale}
+            onOpenConsoleTab={(tab) => handleOpenCaretaker(tab)}
             onToggleSave={handleToggleSave}
             onInspect={handleInspectRoom}
+            onGuideAction={handleGuideNext}
           />
 
           <WhyCounterpointSection
@@ -401,16 +579,16 @@ export default function App() {
               <div className="space-y-2.5 max-w-[60ch]">
                 <p className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.12em] text-[#8A6820]">
                   <Shield className="w-3.5 h-3.5" />
-                  BE &lt;&gt; 1.0.0 · Sovereign Kernel · 4d_only
+                  BE &lt;&gt; 1.0.0 · Wayfinder Linked · 4d_only
                 </p>
                 <h2 className="font-display text-[clamp(1.6rem,2.6vw,2.15rem)] font-medium leading-[1.2] text-[#181A1F]">
-                  Meet the Atrium’s deterministic caretaker
+                  Chat with the Atrium’s deterministic caretaker
                 </h2>
                 <p className="text-sm leading-[1.65] text-[#454A54]">
-                  No black-box chatbot, no hidden cloud: inspect live Q16.16 fixed-point ticks,
-                  the 64-slot CRC32 HoloDB ring, BAN3 bounds (<span className="font-mono">±0x7000</span>),
-                  and the Proof Sieve blocking <span className="font-mono">ACT_5: BRUTE_HAMMER_ON_KOTEK</span>{' '}
-                  in English, Polish, Nepali, or CQNL.
+                  Linked directly to the Wayfinder desk: talk in English, Polish, Nepali, or CQNL
+                  while inspecting live Q16.16 ticks, the 64-slot CRC32 HoloDB ring, BAN3 bounds (
+                  <span className="font-mono">±0x7000</span>), and the Proof Sieve blocking{' '}
+                  <span className="font-mono">ACT_5: BRUTE_HAMMER_ON_KOTEK</span>.
                 </p>
                 <p className="font-mono text-[11px] text-[#52565F] tabular-nums">
                   tick #{be100State.tick} · CCI {be100State.metrics.cci}/1000 · PAR={be100State.metrics.par} · Time-Liquid ({be100State.regime}) · H = 0
@@ -419,11 +597,18 @@ export default function App() {
               <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <button
                   type="button"
-                  onClick={handleOpenCaretaker}
+                  onClick={() => handleOpenCaretaker('chat')}
                   className="inline-flex items-center gap-2 px-5 py-2.5 min-h-[42px] rounded-md bg-[#181A1F] hover:bg-[#2C303A] text-white text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  Open Caretaker Console
+                  Chat with BE &lt;&gt;
                   <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleOpenCaretaker('engine')}
+                  className="px-4 py-2.5 min-h-[42px] rounded-md border border-[#181A1F]/20 bg-white hover:bg-[#F8F6F1] text-[#181A1F] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Inspect Engine
                 </button>
                 <button
                   type="button"
@@ -593,17 +778,20 @@ export default function App() {
 
       <Be100CaretakerDrawer
         open={caretakerOpen}
+        requestedTab={caretakerTab}
         lens={passport.lens}
+        savedIds={passport.savedIds}
         state={be100State}
         engineState={engineState}
+        chatMessages={chatMessages}
+        chatLoading={chatLoading}
+        chatError={chatError}
+        onSendChat={(text) => void sendBeChatMessage(text)}
+        onClearChat={handleClearChat}
+        onToggleSave={handleToggleSave}
+        onInspect={handleInspectRoom}
         onClose={() => setCaretakerOpen(false)}
-        onChangeLocale={(locale: Be100Locale) =>
-          setBe100State((prev) => ({
-            ...prev,
-            locale,
-            lastEvent: `Polyglot ROM switched to ${locale}`,
-          }))
-        }
+        onChangeLocale={handleChangeLocale}
         onStepTick={() => {
           setBe100State((prev) => stepCaretakerTick(prev));
           setEngineState((prev) => stepCovalentEngine(prev, 1));
@@ -666,10 +854,13 @@ export default function App() {
         }
         lens={passport.lens}
         engineState={engineState}
+        messages={chatMessages}
+        chatLoading={chatLoading}
+        onSendChat={(text) => void sendBeChatMessage(text)}
         onGuideNext={handleGuideNext}
         onStepEngine={() => setEngineState((prev) => stepCovalentEngine(prev, 1))}
         onToggleSpeech={() => recordAtriumEvent({ kind: 'toggle_speech' })}
-        onOpenConsole={handleOpenCaretaker}
+        onOpenConsole={(tab) => handleOpenCaretaker(tab ?? 'chat')}
       />
     </div>
   );
