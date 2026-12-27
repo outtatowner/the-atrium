@@ -980,6 +980,7 @@ const SECTION_LANE_MAP: Record<string, { lane: number; zone: string }> = {
   workbench: { lane: 6, zone: 'Hands-On Workbench' },
   arcade: { lane: 7, zone: 'Atrium Arcade' },
   wayfinder: { lane: 4, zone: 'Wayfinder Desk' },
+  'why-counterpoint': { lane: 0, zone: 'WHY Counterpoint' },
   caretaker: { lane: 12, zone: 'BE <> Caretaker Band' },
 };
 

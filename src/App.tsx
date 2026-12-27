@@ -18,6 +18,7 @@ import { VolumetricAtriumModal } from './components/VolumetricAtriumModal';
 import { VolumetricPreviewBand } from './components/VolumetricPreviewBand';
 import { WayfinderDesk } from './components/WayfinderDesk';
 import { WelcomePage } from './components/WelcomePage';
+import { WhyCounterpointSection } from './components/WhyCounterpointSection';
 import { ArrowRight, Shield } from 'lucide-react';
 import { Be100CaretakerDrawer } from './components/Be100CaretakerDrawer';
 import { Be100FloatingCaretaker } from './components/Be100FloatingCaretaker';
@@ -378,6 +379,17 @@ export default function App() {
             savedIds={passport.savedIds}
             onToggleSave={handleToggleSave}
             onInspect={handleInspectRoom}
+          />
+
+          <WhyCounterpointSection
+            onSelectRole={(_roleId, label) =>
+              recordAtriumEvent({
+                kind: 'navigate_section',
+                sectionId: 'why-counterpoint',
+                detail: `Read WHY counterpoint: ${label}`,
+              })
+            }
+            onGuideTarget={handleGuideNext}
           />
 
           {/* BE <> 1.0.0 Sovereign Kernel Caretaker Band */}

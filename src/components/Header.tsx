@@ -16,6 +16,7 @@ const SECTION_LINKS = [
   { label: 'Twin Labs', sectionId: 'twin-labs' },
   { label: 'Arcade', sectionId: 'arcade' },
   { label: 'Wayfinder', sectionId: 'wayfinder' },
+  { label: 'Why', sectionId: 'why-counterpoint' },
 ];
 
 export function Header({
